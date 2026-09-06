@@ -12,6 +12,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import BatteryState
 
 from ros2run_interfaces.msg import RobotStatus, PatrolStatus
+from ros2run_interfaces.msg import RobotStatus, PatrolStatus, MissionStatus
 from .states import RobotState
 
 
@@ -25,6 +26,7 @@ class RobotStatePublisher:
 
         # 상세 사유 및 미션 상태 내부 변수
         self.detailed_reason: str = "System Initialized"
+        self.mission_type: str = "NONE"
         self.route_id: str = "Traj1"
         self.current_waypoint_index: int = 0
         self.total_waypoints: int = 0
@@ -78,7 +80,18 @@ class RobotStatePublisher:
     def update_detailed_reason(self, reason: str) -> None:
         self.detailed_reason = reason
 
+    def update_mission_info(self, mission_status: MissionStatus) -> None:
+        if mission_status.mission_type:
+            self.mission_type = mission_status.mission_type
+        if mission_status.route_id:
+            self.route_id = mission_status.route_id
+        self.current_waypoint_index = mission_status.current_waypoint_index
+        self.total_waypoints = mission_status.total_waypoints
+        if mission_status.detail_message:
+            self.detailed_reason = mission_status.detail_message
+
     def update_patrol_info(self, patrol_status: PatrolStatus) -> None:
+        self.mission_type = "PATROL"
         if patrol_status.route_id:
             self.route_id = patrol_status.route_id
         self.current_waypoint_index = patrol_status.current_waypoint_index
@@ -97,6 +110,16 @@ class RobotStatePublisher:
         status_msg.header.stamp = self.node.get_clock().now().to_msg()
         status_msg.state = current_state_name
         status_msg.detailed_reason = self.detailed_reason
+
+        # 미션 상태일 경우 현재 미션 유형 적용
+        if current_state_name == "MISSION":
+            status_msg.mission_type = self.mission_type if self.mission_type != "NONE" else getattr(self.node, "current_mission_type", "PATROL")
+        elif current_state_name == "RETURN_HOME":
+            status_msg.mission_type = "DOCKING"
+        elif current_state_name == "RETURN_START":
+            status_msg.mission_type = "RETURN_START"
+        else:
+            status_msg.mission_type = "NONE"
 
         status_msg.route_id = self.route_id
         status_msg.current_waypoint_index = self.current_waypoint_index

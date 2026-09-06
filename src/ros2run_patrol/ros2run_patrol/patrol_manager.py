@@ -110,9 +110,9 @@ class PatrolManager(Node):
                 self.cancel_nav_client.call_async(Trigger.Request())
             self._set_state(PatrolState.PAUSED)
 
-        # 2. REMOTE_CONTROL 종료 후 다시 PATROL 복귀 감지 시 -> 순찰 자율 이어서 재개 (MOVING)
-        elif prev_global_state == "REMOTE_CONTROL" and new_robot_state == "PATROL" and self.state == PatrolState.PAUSED:
-            self.get_logger().info("🤖 [HYBRID EVENT] 전역 로봇 상태 PATROL 복귀 감지: 순찰 이어서 재개(MOVING)")
+        # 2. REMOTE_CONTROL 종료 후 다시 PATROL 미션 복귀 감지 시 -> 순찰 자율 이어서 재개 (MOVING)
+        elif prev_global_state == "REMOTE_CONTROL" and msg.mission_type == "PATROL" and self.state == PatrolState.PAUSED:
+            self.get_logger().info("🤖 [HYBRID EVENT] 전역 로봇 상태 PATROL 미션 복귀 감지: 순찰 이어서 재개(MOVING)")
             self._set_state(PatrolState.MOVING)
             self._start_patrol_thread()
 

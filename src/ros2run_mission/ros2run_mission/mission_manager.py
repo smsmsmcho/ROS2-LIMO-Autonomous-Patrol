@@ -142,7 +142,7 @@ class MissionManager(Node):
         )
 
         # ---------------------------------------------------------
-        # Docking (robot_state_manager로부터 이관 대비)
+        # Docking
         # ---------------------------------------------------------
         self.start_docking_client = self.create_client(
             Trigger,
@@ -157,11 +157,17 @@ class MissionManager(Node):
         )
 
         # ---------------------------------------------------------
-        # Navigation / Return Start (이관 대비)
+        # Navigation / Return Start
         # ---------------------------------------------------------
         self.nav_to_start_client = self.create_client(
             Trigger,
             "/navigate_to_start",
+            callback_group=self.cb_group,
+        )
+
+        self.cancel_nav_client = self.create_client(
+            Trigger,
+            "/cancel_navigation",
             callback_group=self.cb_group,
         )
 
@@ -175,7 +181,7 @@ class MissionManager(Node):
             callback_group=self.cb_group,
         )
 
-        # Docking 완료 상태 수신 (도킹 이관 대비)
+        # Docking 상태 수신
         self.create_subscription(
             Bool,
             "/charging_dock/docked",
@@ -207,15 +213,41 @@ class MissionManager(Node):
             self.get_logger().warn(response.message)
             return response
 
-        # 이미 다른 미션 실행 중
+        # 이미 미션 실행/일시정지 중인 경우
         if self.current_state in [MissionState.RUNNING, MissionState.PAUSED]:
-            response.success = False
-            response.message = (
-                f"현재 미션({self.current_mission.value}) 실행 중입니다. "
-                "먼저 기존 미션을 취소해야 합니다."
+            if self.current_mission == mission_type:
+                if self.current_state == MissionState.PAUSED:
+                    self.get_logger().info(
+                        f"PAUSED 상태인 {mission_type.value} 미션에 대해 start_mission 수신 -> 재개(resume) 처리 진행"
+                    )
+                    return await self._handle_resume_mission(Trigger.Request(), response)
+
+                response.success = False
+                response.message = (
+                    f"현재 이미 {self.current_mission.value} 미션이 실행 중입니다."
+                )
+                self.get_logger().warn(response.message)
+                return response
+
+            # 다른 미션으로 전환 요청인 경우 (예: PATROL -> DOCKING 또는 RETURN_START)
+            self.get_logger().info(
+                f"🔄 미션 자동 전환 감지: {self.current_mission.value} -> {mission_type.value}. "
+                "기존 미션을 취소하고 신규 미션을 개시합니다."
             )
-            self.get_logger().warn(response.message)
-            return response
+            self._is_cancelling = True
+            cancel_success, cancel_msg = await self._dispatch_cancel_mission(
+                self.current_mission
+            )
+            self._is_cancelling = False
+
+            if not cancel_success:
+                response.success = False
+                response.message = (
+                    f"기존 미션({self.current_mission.value}) 취소 실패로 인해 "
+                    f"신규 미션({mission_type.value})을 시작할 수 없습니다: {cancel_msg}"
+                )
+                self.get_logger().error(response.message)
+                return response
 
         self.current_mission = mission_type
         self.current_route_id = str(request.route_id or "").strip()
@@ -536,15 +568,58 @@ class MissionManager(Node):
             self.get_logger().warn(msg)
             return False, msg
 
+        self.get_logger().info("시작점 복귀 자율주행(/navigate_to_start) 요청 전송...")
         future = self.nav_to_start_client.call_async(Trigger.Request())
+
+        # /navigate_to_start 는 목적지 도착 시까지 블로킹되므로,
+        # 서비스 핸들러가 지연되지 않도록 완료 콜백으로 비동기 처리합니다.
+        future.add_done_callback(self._on_return_start_done)
+        return True, "시작점 복귀 주행이 시작되었습니다."
+
+    def _on_return_start_done(self, future):
+        try:
+            res = future.result()
+            if res and res.success:
+                self.get_logger().info("✅ NavigationManager → RETURN_START COMPLETED")
+                self.current_state = MissionState.COMPLETED
+                self._publish_status(
+                    event=MissionEvent.COMPLETED,
+                    detail_message="시작점 복귀 완료",
+                )
+            else:
+                msg = res.message if res else "응답 없음"
+                self.get_logger().warn(f"❌ NavigationManager → RETURN_START FAILED: {msg}")
+                self.current_state = MissionState.FAILED
+                self._publish_status(
+                    event=MissionEvent.FAILED,
+                    detail_message=f"시작점 복귀 실패: {msg}",
+                )
+        except Exception as e:
+            self.get_logger().error(f"시작점 복귀 결과 처리 예외: {e}")
+            self.current_state = MissionState.FAILED
+            self._publish_status(
+                event=MissionEvent.FAILED,
+                detail_message=f"시작점 복귀 예외 발생: {e}",
+            )
+        finally:
+            self.current_mission = MissionType.NONE
+            self.current_route_id = ""
+            self.current_state = MissionState.IDLE
+            self._publish_status(
+                event=MissionEvent.NONE,
+                detail_message="시작점 복귀 종료 후 대기 상태 복귀",
+            )
+
+    async def _cancel_return_start(self) -> tuple[bool, str]:
+        if not self.cancel_nav_client.wait_for_service(timeout_sec=1.0):
+            return False, "/cancel_navigation 서비스 미제공"
+        self.get_logger().info("시작점 복귀 주행 취소(/cancel_navigation) 요청 전송...")
+        future = self.cancel_nav_client.call_async(Trigger.Request())
         res = await future
         if res and res.success:
             return True, res.message
         msg = res.message if res else "응답 없음"
         return False, msg
-
-    async def _cancel_return_start(self) -> tuple[bool, str]:
-        return False, "RETURN_START 미션 취소 서비스 미구현"
 
     # =============================================================
     # Status Callbacks

@@ -43,9 +43,9 @@ TRANSITIONS = {
     # STANDBY
     #
     # STANDBY
-    #   ├─ 순찰 시작
+    #   ├─ 미션 시작
     #   │      ↓
-    #   │ PATROL
+    #   │ MISSION
     #   │
     #   └─ 시스템 오류
     #          ↓
@@ -53,8 +53,8 @@ TRANSITIONS = {
     # ==========================================================
     (
         RobotState.STANDBY,
-        Event.START_PATROL,
-    ): RobotState.PATROL,
+        Event.START_MISSION,
+    ): RobotState.MISSION,
     (
         RobotState.STANDBY,
         Event.ADMIN_RETURN_HOME,
@@ -68,14 +68,14 @@ TRANSITIONS = {
         Event.ADMIN_REMOTE,
     ): RobotState.REMOTE_CONTROL,
     # ==========================================================
-    # PATROL
+    # MISSION
     #
-    # PATROL
-    #   ├─ 이상 없음
+    # MISSION
+    #   ├─ 정상 주행 중
     #   │      ↓
-    #   │ (PatrolManager가 다음 Waypoint 이동)
+    #   │ (MissionManager가 단위 작업 수행)
     #   │
-    #   ├─ 순찰 완료
+    #   ├─ 미션 완료
     #   │      ↓
     #   │ RETURN_HOME
     #   │
@@ -85,7 +85,7 @@ TRANSITIONS = {
     #   │
     #   ├─ 이동 실패
     #   │      ↓
-    #   │ ANOMALY_CHECK
+    #   │ WAIT_ADMIN
     #   │
     #   ├─ 배터리 부족
     #   │      ↓
@@ -96,29 +96,29 @@ TRANSITIONS = {
     #   EMERGENCY_STOP
     # ==========================================================
     (
-        RobotState.PATROL,
-        Event.PATROL_FINISHED,
+        RobotState.MISSION,
+        Event.MISSION_FINISHED,
     ): RobotState.RETURN_HOME,
     (
-        RobotState.PATROL,
+        RobotState.MISSION,
         Event.ANOMALY_DETECTED,
     ): RobotState.ANOMALY_CHECK,
     (
-        RobotState.PATROL,
+        RobotState.MISSION,
         Event.NAVIGATION_FAILED,
     ): RobotState.WAIT_ADMIN,
     (
-        RobotState.PATROL,
+        RobotState.MISSION,
         Event.BATTERY_LOW,
     ): RobotState.RETURN_HOME,
     (
-        RobotState.PATROL,
+        RobotState.MISSION,
         Event.ADMIN_RETURN_HOME,
     ): RobotState.RETURN_HOME,
-    # 순찰 취소 시 시작점 복귀 상태로 전이
+    # 미션 취소 시 시작점 복귀 상태로 전이
     (
-        RobotState.PATROL,
-        Event.CANCEL_PATROL,
+        RobotState.MISSION,
+        Event.CANCEL_MISSION,
     ): RobotState.RETURN_START,
     # 시작점 복귀 완료 시 STANDBY로 전이
     (
@@ -127,7 +127,7 @@ TRANSITIONS = {
     ): RobotState.STANDBY,
     # 원격 제어 요청 시 원격 제어 상태로 전이
     (
-        RobotState.PATROL,
+        RobotState.MISSION,
         Event.ADMIN_REMOTE,
     ): RobotState.REMOTE_CONTROL,
     # ==========================================================
@@ -136,7 +136,7 @@ TRANSITIONS = {
     # ANOMALY_CHECK
     #   ├─ 오검출
     #   │      ↓
-    #   │ PATROL
+    #   │ MISSION
     #   │
     #   ├─ 이상 확정
     #   │      ↓
@@ -149,7 +149,7 @@ TRANSITIONS = {
     (
         RobotState.ANOMALY_CHECK,
         Event.FALSE_ALARM,
-    ): RobotState.PATROL,
+    ): RobotState.MISSION,
     (
         RobotState.ANOMALY_CHECK,
         Event.ANOMALY_CONFIRMED,
@@ -160,7 +160,7 @@ TRANSITIONS = {
     # WAIT_ADMIN
     #   ├─ 정상 처리
     #   │      ↓
-    #   │ PATROL
+    #   │ MISSION
     #   │
     #   ├─ 현장 대기
     #   │      ↓
@@ -181,7 +181,7 @@ TRANSITIONS = {
     (
         RobotState.WAIT_ADMIN,
         Event.ADMIN_RESUME,
-    ): RobotState.PATROL,
+    ): RobotState.MISSION,
     (
         RobotState.WAIT_ADMIN,
         Event.ADMIN_REMOTE,
@@ -222,11 +222,11 @@ TRANSITIONS = {
         RobotState.REMOTE_CONTROL,
         Event.CONNECTION_LOST,
     ): RobotState.EMERGENCY_STOP,
-    # 원격 제어 종료 후 순찰 복귀
+    # 원격 제어 종료 후 미션 복귀
     (
         RobotState.REMOTE_CONTROL,
         Event.ADMIN_RESUME,
-    ): RobotState.PATROL,
+    ): RobotState.MISSION,
     # ==========================================================
     # RETURN_HOME
     #
@@ -253,8 +253,8 @@ TRANSITIONS = {
     ): RobotState.STANDBY,
     (
         RobotState.CHARGING,
-        Event.START_PATROL,
-    ): RobotState.PATROL,
+        Event.START_MISSION,
+    ): RobotState.MISSION,
     (
         RobotState.CHARGING,
         Event.ADMIN_REMOTE,
