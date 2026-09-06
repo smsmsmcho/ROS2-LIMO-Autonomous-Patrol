@@ -35,6 +35,9 @@ class ControlHandler:
             if traj_name:
                 self.ui.cb_path.addItem(traj_name)
 
+        if self.ui.cb_path.count() > 0:
+            self.ui.cb_path.setCurrentIndex(0)
+
         print(
             f"[시스템] 콤보박스에 경로 {self.ui.cb_path.count()}개를 성공적으로 세팅했습니다!"
         )

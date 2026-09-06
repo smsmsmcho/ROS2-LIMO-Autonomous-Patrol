@@ -17,7 +17,14 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from std_srvs.srv import Trigger
 from geometry_msgs.msg import Twist
 from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
-from ros2run_interfaces.srv import DispatchEvent, GetWaypoints, SetRemoteControl, SetInitialPose, StartPatrol
+from ros2run_interfaces.srv import (
+    DispatchEvent,
+    GetWaypoints,
+    SetRemoteControl,
+    SetInitialPose,
+    StartMission,
+    CancelMission
+)
 from ros2run_interfaces.msg import RobotStatus
 
 try:
@@ -37,6 +44,7 @@ class GuiInterfaceManager(Node):
         self.cb_group = ReentrantCallbackGroup()
 
         self.current_robot_state = ""
+        self.current_mission_type = ""
         self.create_subscription(
             RobotStatus,
             '/robot_status',
@@ -52,12 +60,12 @@ class GuiInterfaceManager(Node):
             Trigger, '/emergency_stop', callback_group=self.cb_group
         )
 
-        # 2. patrol_manager와 통신할 클라이언트 (순찰 일시정지/재개)
-        self.stop_patrol_client = self.create_client(
-            Trigger, '/stop_patrol', callback_group=self.cb_group
+        # 2. mission_manager와 통신할 클라이언트 (미션 일시정지/재개)
+        self.pause_mission_client = self.create_client(
+            Trigger, '/pause_mission', callback_group=self.cb_group
         )
-        self.resume_patrol_client = self.create_client(
-            Trigger, '/resume_patrol', callback_group=self.cb_group
+        self.resume_mission_client = self.create_client(
+            Trigger, '/resume_mission', callback_group=self.cb_group
         )
 
         # 3. navigation_manager와 통신할 클라이언트 (AMCL 초기 위치 보정)
@@ -71,7 +79,7 @@ class GuiInterfaceManager(Node):
             callback_group=self.cb_group
         )
 
-        # GUI 노출 순찰 및 제어 서비스 API
+        # GUI 노출 미션 및 제어 서비스 API
         self._set_gui_api_service()
 
         self.get_logger().info("✅ GUI Interface Manager가 시작되었습니다. (/gui/* 서비스 및 토픽 제공 중)")
@@ -79,15 +87,35 @@ class GuiInterfaceManager(Node):
     def _set_gui_api_service(self):
 
         self.create_service(
-            StartPatrol,
-            "/gui/start_patrol",
-            self._start_patrol_handler,
+            StartMission,
+            "/gui/start_mission",
+            self._start_mission_handler,
             callback_group=self.cb_group
         )
-        self.create_service(Trigger, "/gui/cancel_patrol", lambda req, res: self._dispatch_event_handler(req, res, 'CANCEL_PATROL', "순찰 취소"), callback_group=self.cb_group)
-        self.create_service(Trigger, "/gui/return_home", lambda req, res: self._dispatch_event_handler(req, res, 'ADMIN_RETURN_HOME', "강제 복귀"), callback_group=self.cb_group)
-        self.create_service(Trigger, "/gui/stop_patrol", self._stop_patrol_handler, callback_group=self.cb_group)
-        self.create_service(Trigger, "/gui/resume_patrol", self._resume_patrol_handler, callback_group=self.cb_group)
+        self.create_service(
+            CancelMission,
+            "/gui/cancel_mission",
+            self._cancel_mission_handler,
+            callback_group=self.cb_group
+        )
+        self.create_service(
+            Trigger,
+            "/gui/return_home",
+            lambda req, res: self._dispatch_event_handler(req, res, 'ADMIN_RETURN_HOME', "강제 복귀"),
+            callback_group=self.cb_group
+        )
+        self.create_service(
+            Trigger,
+            "/gui/pause_mission",
+            self._pause_mission_handler,
+            callback_group=self.cb_group
+        )
+        self.create_service(
+            Trigger,
+            "/gui/resume_mission",
+            self._resume_mission_handler,
+            callback_group=self.cb_group
+        )
 
         # YAML 정보 요청 서비스 생성
         self.declare_parameter('yaml_path', '')
@@ -134,19 +162,31 @@ class GuiInterfaceManager(Node):
 
     def _robot_status_callback(self, msg: RobotStatus):
         self.current_robot_state = msg.state
+        self.current_mission_type = getattr(msg, "mission_type", "")
 
-    def _start_patrol_handler(self, request, response):
-        """GUI 순찰 시작 핸들러 (StartPatrol.srv 사용: route_id 전달 및 FSM 이벤트 발송)"""
+    def _start_mission_handler(self, request, response):
+        """GUI 미션 시작 핸들러 (StartMission.srv 사용: mission_type, route_id 전달 및 FSM 이벤트 발송)"""
+        mission_type = request.mission_type.strip().upper() if request.mission_type and request.mission_type.strip() else "PATROL"
         route_id = request.route_id.strip() if request.route_id and request.route_id.strip() else "Traj1"
-        self.get_logger().info(f"GUI 순찰 시작 요청 수신 -> route_id: '{route_id}'")
+        self.get_logger().info(f"GUI 미션 시작 요청 수신 -> mission_type: '{mission_type}', route_id: '{route_id}'")
 
-        param = Parameter(
+        param_route = Parameter(
             name='route_id',
             value=ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=route_id)
         )
-        return self._dispatch_event_handler(
-            request, response, 'START_PATROL', f"순찰 시작 (route_id: {route_id})", parameters=[param]
+        param_mission = Parameter(
+            name='mission_type',
+            value=ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=mission_type)
         )
+        return self._dispatch_event_handler(
+            request, response, 'START_MISSION', f"미션 시작 (type: {mission_type}, route_id: {route_id})", parameters=[param_route, param_mission]
+        )
+
+    def _cancel_mission_handler(self, request, response):
+        """GUI 미션 취소 핸들러 (CancelMission.srv)"""
+        m_type = request.mission_type.strip().upper() if hasattr(request, 'mission_type') and request.mission_type and request.mission_type.strip() else (self.current_mission_type or "PATROL")
+        self.get_logger().info(f"GUI 미션 취소 요청 수신 -> mission_type: '{m_type}'")
+        return self._dispatch_event_handler(request, response, 'CANCEL_MISSION', f"미션 취소 ({m_type})")
 
     def _dispatch_event_handler(self, request, response, event_name, command_name, parameters=None):
         """FSM 이벤트를 발생시키는 공용 핸들러 (선택적 rcl_interfaces/Parameter[] 전달 지원)"""
@@ -158,16 +198,16 @@ class GuiInterfaceManager(Node):
             self.get_logger().error(response.message)
             return response
 
-        # 사전 조건 확인 (예: START_PATROL 요청 시 로봇 상태 검증)
-        if event_name == 'START_PATROL':
-            if self.current_robot_state == 'PATROL':
+        # 사전 조건 확인 (예: START_MISSION 요청 시 로봇 상태 검증)
+        if event_name == 'START_MISSION':
+            if self.current_robot_state == 'MISSION':
                 response.success = False
-                response.message = "이미 순찰이 진행 중입니다."
+                response.message = f"이미 미션({self.current_mission_type})이 진행 중입니다."
                 self.get_logger().warn(response.message)
                 return response
             elif self.current_robot_state in ['STARTUP', 'EMERGENCY_STOP', 'ERROR', 'REMOTE_CONTROL', 'RETURN_HOME', 'ANOMALY_CHECK', 'WAIT_ADMIN']:
                 response.success = False
-                response.message = f"순찰을 시작할 수 없는 로봇 상태입니다 (현재 상태: {self.current_robot_state})."
+                response.message = f"미션을 시작할 수 없는 로봇 상태입니다 (현재 상태: {self.current_robot_state})."
                 self.get_logger().warn(response.message)
                 return response
 
@@ -183,32 +223,35 @@ class GuiInterfaceManager(Node):
         response.message = f"'{command_name}' 명령이 시스템에 전달되었습니다."
         return response
 
-    def _stop_patrol_handler(self, request, response):
-        """순찰 일시정지 (patrol_manager 직접 호출)"""
-        self.get_logger().info("GUI 순찰 일시정지 명령 전달 -> /stop_patrol")
-        if not self.stop_patrol_client.wait_for_service(timeout_sec=1.0):
+    def _pause_mission_handler(self, request, response):
+        """미션 일시정지 (MissionManager /pause_mission 호출)"""
+        self.get_logger().info("GUI 미션 일시정지 명령 전달 -> /pause_mission")
+        if not self.pause_mission_client.wait_for_service(timeout_sec=1.0):
             response.success = False
-            response.message = "Patrol Manager(/stop_patrol)에 연결할 수 없습니다."
+            response.message = "Mission Manager(/pause_mission)에 연결할 수 없습니다."
             self.get_logger().error(response.message)
             return response
 
-        self.stop_patrol_client.call_async(Trigger.Request())
+        self.pause_mission_client.call_async(Trigger.Request())
         response.success = True
-        response.message = "순찰 일시정지 명령을 전달했습니다."
+        response.message = "미션 일시정지 명령을 전달했습니다."
         return response
 
-    def _resume_patrol_handler(self, request, response):
-        """순찰 재개 (patrol_manager 직접 호출)"""
-        self.get_logger().info("GUI 순찰 재개 명령 전달 -> /resume_patrol")
-        if not self.resume_patrol_client.wait_for_service(timeout_sec=1.0):
+    def _resume_mission_handler(self, request, response):
+        """미션 재개 (WAIT_ADMIN 상태면 ADMIN_RESUME 이벤트 디스패치, 그 외에는 MissionManager /resume_mission 호출)"""
+        self.get_logger().info("GUI 미션 재개 명령 수신")
+        if self.current_robot_state == 'WAIT_ADMIN':
+            return self._dispatch_event_handler(request, response, 'ADMIN_RESUME', "관리자 미션 재개")
+
+        if not self.resume_mission_client.wait_for_service(timeout_sec=1.0):
             response.success = False
-            response.message = "Patrol Manager(/resume_patrol)에 연결할 수 없습니다."
+            response.message = "Mission Manager(/resume_mission)에 연결할 수 없습니다."
             self.get_logger().error(response.message)
             return response
 
-        self.resume_patrol_client.call_async(Trigger.Request())
+        self.resume_mission_client.call_async(Trigger.Request())
         response.success = True
-        response.message = "순찰 재개 명령을 전달했습니다."
+        response.message = "미션 재개 명령을 전달했습니다."
         return response
 
     def _resolve_yaml_path(self) -> str | None:

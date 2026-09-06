@@ -7,16 +7,16 @@ import rclpy
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
-from ros2run_interfaces.srv import StartPatrol, DispatchEvent, SetRemoteControl
+from ros2run_interfaces.srv import StartMission, CancelMission, DispatchEvent, SetRemoteControl
 
 
 class TestCLI(Node):
     def __init__(self):
         super().__init__('test_cli')
-        self.start_patrol_client = self.create_client(StartPatrol, '/gui/start_patrol')
-        self.stop_patrol_client = self.create_client(Trigger, '/gui/stop_patrol')
-        self.resume_patrol_client = self.create_client(Trigger, '/gui/resume_patrol')
-        self.cancel_patrol_client = self.create_client(Trigger, '/gui/cancel_patrol')
+        self.start_mission_client = self.create_client(StartMission, '/gui/start_mission')
+        self.pause_mission_client = self.create_client(Trigger, '/gui/pause_mission')
+        self.resume_mission_client = self.create_client(Trigger, '/gui/resume_mission')
+        self.cancel_mission_client = self.create_client(CancelMission, '/gui/cancel_mission')
         self.set_remote_control_client = self.create_client(SetRemoteControl, '/gui/set_remote_control')
         self.dispatch_event_client = self.create_client(DispatchEvent, '/dispatch_event')
         self.init_amcl_pose_client = self.create_client(Trigger, '/gui/init_amcl_pose')
@@ -119,52 +119,54 @@ class TestCLI(Node):
         if res:
             print(f'📍 [초기위치 설정 응답] success={res.success}, message="{res.message}"')
 
-    def send_start(self, route_id='Traj1'):
-        req = StartPatrol.Request()
+    def send_start_mission(self, mission_type='PATROL', route_id='Traj1'):
+        req = StartMission.Request()
+        req.mission_type = mission_type
         req.route_id = route_id
-        if not self.start_patrol_client.wait_for_service(timeout_sec=1.0):
-            print('❌ /gui/start_patrol 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
+        if not self.start_mission_client.wait_for_service(timeout_sec=1.0):
+            print('❌ /gui/start_mission 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
             return
-        future = self.start_patrol_client.call_async(req)
+        future = self.start_mission_client.call_async(req)
         rclpy.spin_until_future_complete(self, future, timeout_sec=2.0)
         res = future.result()
         if res:
-            print(f'✅ [시작 응답] success={res.success}, message="{res.message}"')
+            print(f'✅ [미션 시작 ({mission_type}) 응답] success={res.success}, message="{res.message}"')
 
-    def send_stop(self):
+    def send_pause_mission(self):
         req = Trigger.Request()
-        if not self.stop_patrol_client.wait_for_service(timeout_sec=1.0):
-            print('❌ /gui/stop_patrol 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
+        if not self.pause_mission_client.wait_for_service(timeout_sec=1.0):
+            print('❌ /gui/pause_mission 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
             return
-        future = self.stop_patrol_client.call_async(req)
+        future = self.pause_mission_client.call_async(req)
         rclpy.spin_until_future_complete(self, future, timeout_sec=2.0)
         res = future.result()
         if res:
-            print(f'⏹️ [중지/일시정지 응답] success={res.success}, message="{res.message}"')
+            print(f'⏹️ [미션 일시정지 응답] success={res.success}, message="{res.message}"')
 
-    def send_resume(self):
+    def send_resume_mission(self):
         req = Trigger.Request()
-        if not self.resume_patrol_client.wait_for_service(timeout_sec=1.0):
-            print('❌ /gui/resume_patrol 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
+        if not self.resume_mission_client.wait_for_service(timeout_sec=1.0):
+            print('❌ /gui/resume_mission 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
             return
-        future = self.resume_patrol_client.call_async(req)
+        future = self.resume_mission_client.call_async(req)
         rclpy.spin_until_future_complete(self, future, timeout_sec=2.0)
         res = future.result()
         if res:
-            print(f'▶️ [재개 응답] success={res.success}, message="{res.message}"')
+            print(f'▶️ [미션 재개 응답] success={res.success}, message="{res.message}"')
 
-    def send_cancel(self):
-        req = Trigger.Request()
-        if not self.cancel_patrol_client.wait_for_service(timeout_sec=1.0):
-            print('❌ /gui/cancel_patrol 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
+    def send_cancel_mission(self, mission_type=''):
+        req = CancelMission.Request()
+        req.mission_type = mission_type
+        if not self.cancel_mission_client.wait_for_service(timeout_sec=1.0):
+            print('❌ /gui/cancel_mission 서비스를 찾을 수 없습니다. (gui_interface_manager 노드 실행 필요)')
             return
-        future = self.cancel_patrol_client.call_async(req)
+        future = self.cancel_mission_client.call_async(req)
         rclpy.spin_until_future_complete(self, future, timeout_sec=2.0)
         res = future.result()
         if res:
-            print(f'🚫 [취소/초기화 응답] success={res.success}, message="{res.message}"')
+            print(f'🚫 [미션 취소/초기화 응답] success={res.success}, message="{res.message}"')
 
-    def send_debug_event(self, event_name='START_PATROL', route_id=None):
+    def send_debug_event(self, event_name='START_MISSION', route_id=None):
         req = DispatchEvent.Request()
         req.event_name = event_name
         if route_id:
@@ -184,19 +186,28 @@ class TestCLI(Node):
             info_str = f' (route_id: {route_id})' if route_id else ''
             print(f'⚡ [FSM 이벤트 발송 ({event_name}{info_str}) 응답] success={res.success}, message="{res.message}"')
 
-    def prompt_start_patrol_event(self):
+    def prompt_start_mission_event(self):
         print('\n----------------------------------------')
-        route_input = input('▶ 순찰 경로 ID 입력 (예: Traj1, Traj2 / 엔터 누를 시 기본값 사용): ').strip()
+        print('▶ 미션 유형 선택: 1) PATROL (기본), 2) DOCKING, 3) RETURN_START')
+        choice = input('선택 (엔터: 1): ').strip()
+        if choice == '2':
+            self.send_start_mission(mission_type='DOCKING', route_id='')
+            return
+        elif choice == '3':
+            self.send_start_mission(mission_type='RETURN_START', route_id='')
+            return
+
+        route_input = input('▶ 순찰 경로 ID 입력 (예: Traj1, Traj2 / 엔터: Traj1): ').strip()
         route_id = route_input if route_input else 'Traj1'
-        self.send_start(route_id=route_id)
+        self.send_start_mission(mission_type='PATROL', route_id=route_id)
 
 
 MENU_OPTIONS = [
     {"key": "0", "label": "AMCL 초기위치 설정 (/gui/init_amcl_pose)", "action": lambda cli: cli.send_initial_pose()},
-    {"key": "1", "label": "순찰 시작 (/gui/start_patrol - 경로ID 입력 가능)", "action": lambda cli: cli.prompt_start_patrol_event()},
-    {"key": "2", "label": "순찰 일시정지 (/gui/stop_patrol)", "action": lambda cli: cli.send_stop()},
-    {"key": "3", "label": "순찰 재개 (/gui/resume_patrol)", "action": lambda cli: cli.send_resume()},
-    {"key": "4", "label": "순찰 취소 (/gui/cancel_patrol)", "action": lambda cli: cli.send_cancel()},
+    {"key": "1", "label": "미션 시작 (/gui/start_mission - PATROL/DOCKING/RETURN_START)", "action": lambda cli: cli.prompt_start_mission_event()},
+    {"key": "2", "label": "미션 일시정지 (/gui/pause_mission)", "action": lambda cli: cli.send_pause_mission()},
+    {"key": "3", "label": "미션 재개 (/gui/resume_mission)", "action": lambda cli: cli.send_resume_mission()},
+    {"key": "4", "label": "미션 취소 (/gui/cancel_mission)", "action": lambda cli: cli.send_cancel_mission()},
     {"key": "5", "label": "전체 도킹 시나리오 시작 (Nav2 대기점이동 + 시각도킹, /start_docking)", "action": lambda cli: cli.send_start_docking()},
     {"key": "v", "label": "ArUco 시각 도킹 단독 시작 (Nav2/AMCL/지도 생략, /start_visual_docking)", "action": lambda cli: cli.send_start_visual_docking()},
     {"key": "6", "label": "FSM BATTERY_LOW (배터리 부족 이벤트)", "action": lambda cli: cli.send_debug_event('BATTERY_LOW')},
@@ -209,7 +220,7 @@ MENU_OPTIONS = [
 
 def print_menu():
     print('\n========================================')
-    print(' 🤖 순찰 및 도킹 제어 대화형 테스트 CLI')
+    print(' 🤖 미션 및 상태 제어 대화형 테스트 CLI')
     print('========================================')
     for item in MENU_OPTIONS:
         print(f" [{item['key']}] {item['label']}")

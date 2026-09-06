@@ -19,11 +19,12 @@ from ros2run_gui.ros_workers.handler_logging import LoggingHandler
 from ros2run_gui.ros_workers.handler_status import StatusHandler
 from ros2run_gui.ros_workers.handler_telemetry import TelemetryHandler
 from ros2run_gui.ros_workers.handler_visual import VisualHandler
-from ros2run_interfaces.msg import PatrolStatus, RobotStatus
+from ros2run_interfaces.msg import MissionStatus, RobotStatus
 from ros2run_interfaces.srv import (
     GetWaypoints,
     SetRemoteControl,
-    StartPatrol,
+    StartMission,
+    CancelMission,
 )
 
 ROBOT = "csm@192.168.250.27"
@@ -31,7 +32,7 @@ ROBOT = "csm@192.168.250.27"
 
 class MainROSNode(Node):
     def __init__(self, ui_window):
-        super().__init__("patrol_gui_main_node")
+        super().__init__("ros2run_gui_main_node")
         self.ui = ui_window
 
         self.declare_parameter("publish_debug_image", True)
@@ -46,8 +47,10 @@ class MainROSNode(Node):
         self.last_camera_time = time.time()
         self.last_fire_detected_time = time.time()
         self.last_robot_state = ""
-        self.last_patrol_log = ""
+        self.last_mission_log = ""
         self.current_progress = 0
+        self._is_requesting_waypoints = False
+        self.check_timer = None
 
         self.camera_error_logged = False
 
@@ -70,19 +73,18 @@ class MainROSNode(Node):
         self.cmd_vel_pub = self.create_publisher(Twist, "/gui/cmd_vel", 10)
         self.fire_detected_pub = self.create_publisher(Bool, "/fire_detected", 10)
 
-        self.start_patrol_client = self.create_client(StartPatrol, "/gui/start_patrol")
+        self.start_mission_client = self.create_client(StartMission, "/gui/start_mission")
         self.set_initial_pose_client = self.create_client(
             Trigger, "/gui/init_amcl_pose"
         )
         self.cli_get_waypoints = self.create_client(GetWaypoints, "/gui/get_waypoints")
-        # self.stop_patrol_client = self.create_client(Trigger, '/gui/stop_patrol')
         self.remote_srv_client = self.create_client(
             SetRemoteControl, "/gui/set_remote_control"
         )
-        self.resume_patrol_client = self.create_client(Trigger, "/gui/resume_patrol")
-        self.emergency_stop_client = self.create_client(Trigger, "gui/emergency_stop")
+        self.resume_mission_client = self.create_client(Trigger, "/gui/resume_mission")
+        self.emergency_stop_client = self.create_client(Trigger, "/gui/emergency_stop")
         self.network_disconnect_client = self.create_client(
-            Trigger, "gui/network_disconnect"
+            Trigger, "/gui/network_disconnect"
         )
 
         self.camera_watchdog = self.create_timer(1.0, self.check_camera_alive)
@@ -107,8 +109,8 @@ class MainROSNode(Node):
         self.status_sub = self.create_subscription(
             RobotStatus, "/robot_status", self.robot_status_callback, 10
         )
-        self.sub_patrol_status = self.create_subscription(
-            PatrolStatus, "/patrol_status", self.patrol_status_callback, 10
+        self.sub_mission_status = self.create_subscription(
+            MissionStatus, "/mission_status", self.mission_status_callback, 10
         )
         self.fire_detected_sub = self.create_subscription(
             Bool, "/fire_detected", self.fire_detected_callback, 10
@@ -155,49 +157,70 @@ class MainROSNode(Node):
         self.cmd_vel_pub.publish(msg)
 
     def request_waypoints(self):
-        self.get_logger().info(
-            "GUI 실행 완료! 백그라운드에서 경로 서비스 연결을 시도합니다..."
-        )
+        """백그라운드에서 주기적으로 경로 서비스 연결 및 로드를 시도"""
+        if self.control_handler.loaded_routes:
+            return
 
-        self.check_timer = self.create_timer(1.0, self.check_service_and_request)
+        self.get_logger().info(
+            "백그라운드에서 경로 서비스(/gui/get_waypoints) 연결 및 데이터 로드를 시도합니다..."
+        )
+        if not hasattr(self, 'check_timer') or self.check_timer is None:
+            self.check_timer = self.create_timer(1.0, self.check_service_and_request)
 
     def check_service_and_request(self):
+        """경로 데이터가 비어있고 요청 중이 아니면 서비스 가용성 확인 후 요청 전송"""
+        if self.control_handler.loaded_routes:
+            if hasattr(self, 'check_timer') and self.check_timer is not None:
+                self.check_timer.cancel()
+                self.check_timer = None
+            return
+
+        if self._is_requesting_waypoints:
+            return
 
         if self.cli_get_waypoints.service_is_ready():
-            self.get_logger().info("서비스 연결 성공! 경로 데이터를 요청합니다.")
-
+            self.get_logger().info("경로 서비스 연결 확인! 경로 데이터를 요청합니다.")
+            self._is_requesting_waypoints = True
             req = GetWaypoints.Request()
             future = self.cli_get_waypoints.call_async(req)
             future.add_done_callback(self.get_waypoints_callback)
-
-            self.check_timer.cancel()
         else:
-            self.get_logger().info("경로 데이터 서비스 기다리는 중...")
+            self.get_logger().info("경로 데이터 서비스(/gui/get_waypoints) 대기 중...", throttle_duration_sec=3.0)
 
     def get_waypoints_callback(self, future):
+        self._is_requesting_waypoints = False
         try:
             response = future.result()
 
-            if response.success:
-                self.get_logger().info("경로 데이터 로드 성공!")
+            if response and response.success and response.yaml_raw:
+                self.get_logger().info("경로 데이터 수신 완료! 파싱을 시작합니다.")
 
                 yaml_data = yaml.safe_load(response.yaml_raw)
 
                 self.control_handler.setup_routes_from_yaml(yaml_data)
+                if self.control_handler.loaded_routes:
+                    self.logging_handler.append_log(
+                        f"[안내] 경로 데이터 {len(self.control_handler.loaded_routes)}개 로드 완료!"
+                    )
+                    if hasattr(self, 'check_timer') and self.check_timer is not None:
+                        self.check_timer.cancel()
+                        self.check_timer = None
 
             else:
-                self.get_logger().error(f"경로 로드 실패: {response.message}")
+                msg = response.message if response else "응답 없음"
+                self.get_logger().warn(f"경로 로드 응답 실패: {msg}")
 
         except Exception as e:
             self.get_logger().error(f"YAML 통신/파싱 중 에러 발생: {e}")
 
-    def patrol_status_callback(self, msg):
+    def mission_status_callback(self, msg: MissionStatus):
         if msg.detail_message:
-            if self.last_patrol_log != msg.detail_message:
-                self.logging_handler.append_log(f"[순찰] {msg.detail_message}")
-                self.last_patrol_log = msg.detail_message
+            if self.last_mission_log != msg.detail_message:
+                self.logging_handler.append_log(f"[{msg.mission_type}] {msg.detail_message}")
+                self.last_mission_log = msg.detail_message
 
-        if msg.state == 4:
+        # MissionStatus.COMPLETED == 3
+        if msg.state == 3:
             self.current_progress = 100
             self.status_handler.update_progress(100)
             self.status_handler.update_led_color("gray")
@@ -213,8 +236,6 @@ class MainROSNode(Node):
                 self.current_progress = calculated_progress
 
             self.status_handler.update_progress(self.current_progress)
-        else:
-            pass
 
     def handle_set_initial_pose(self):
         if not self.set_initial_pose_client.service_is_ready():
@@ -247,28 +268,35 @@ class MainROSNode(Node):
             )  # 아예 로봇과 통신 자체가 안됌
 
     def handle_start_mission(self):
-        path_type = self.ui.cb_path.currentText()
+        path_type = self.ui.cb_path.currentText().strip()
+        if not path_type and self.ui.cb_path.count() > 0:
+            self.ui.cb_path.setCurrentIndex(0)
+            path_type = self.ui.cb_path.currentText().strip() or self.ui.cb_path.itemText(0)
 
         if not path_type:
             self.logging_handler.append_log(
-                "[경고] 선택된 경로가 없습니다. 경로를 먼저 불러오세요."
+                "[경고] 선택된 경로가 없습니다. 경로 데이터 수신을 재시도합니다."
             )
+            self.request_waypoints()
             return
 
-        if not self.start_patrol_client.service_is_ready():
+        if not self.start_mission_client.service_is_ready():
             self.logging_handler.append_log(
-                "[에러] 순찰 노드(Patrol Manager)가 응답하지 않습니다!"
+                "[에러] 미션 관리 서비스(/gui/start_mission)가 응답하지 않습니다!"
             )
             return
 
-        req = StartPatrol.Request()
+        mission_type = "PATROL"
+
+        req = StartMission.Request()
+        req.mission_type = mission_type
         req.route_id = path_type
 
         self.logging_handler.append_log(
-            f"[명령] 로봇에 순찰 시작 요청 중... (경로: {path_type})"
+            f"[명령] 로봇에 미션 시작 요청 중... (유형: {mission_type}, 경로: {path_type})"
         )
 
-        future = self.start_patrol_client.call_async(req)
+        future = self.start_mission_client.call_async(req)
         future.add_done_callback(self.start_mission_callback)
 
         self.current_progress = 0
@@ -280,15 +308,15 @@ class MainROSNode(Node):
 
             if response.success:
                 self.logging_handler.append_log(
-                    f"[완료] 로봇이 {self.ui.cb_path.currentText()} 경로로 주행을 시작했습니다!"
+                    f"[완료] 로봇이 {self.ui.cb_path.currentText()} 경로로 미션을 시작했습니다!"
                 )
                 self.status_handler.update_led_color("blue")
             else:
                 self.logging_handler.append_log(
-                    f"[실패] 로봇이 순찰 시작을 거부했습니다. 이유: {response.message}"
-                )  # 에러 메시지도 띄워주면 좋습니다!
+                    f"[실패] 로봇이 미션 시작을 거부했습니다. 이유: {response.message}"
+                )
         except Exception as e:
-            self.logging_handler.append_log(f"[오류] 순찰 시작 명령 전달 실패: {e!s}")
+            self.logging_handler.append_log(f"[오류] 미션 시작 명령 전달 실패: {e!s}")
 
     def handle_estop(self):
 
@@ -407,6 +435,9 @@ class MainROSNode(Node):
 
     def heartbeat_callback(self, msg):
         self.status_handler.receive_heartbeat()
+        # 브링업 실행 감지: 경로 데이터가 비어있으면 백그라운드 재요청
+        if not self.control_handler.loaded_routes:
+            self.check_service_and_request()
 
     def led_callback(self, msg):
         if not self.fire_alert_played:
@@ -428,6 +459,10 @@ class MainROSNode(Node):
             print(f"[디버그] 상태 로그 수신됨: {msg.state}")
             self.logging_handler.append_log(f"[알림] {msg.state}")
             self.last_robot_state = msg.state
+
+        # 브링업 실행 감지: 경로 데이터가 비어있으면 백그라운드 재요청
+        if not self.control_handler.loaded_routes:
+            self.check_service_and_request()
 
     def handle_fire_detected(self):
         if self.fire_alert_played:
@@ -451,20 +486,20 @@ class MainROSNode(Node):
         self.ui.fire_dialog.hide()
         self.publish_estop(False)
         self.status_handler.update_led_color("blue")
-        if not self.resume_patrol_client.wait_for_service(timeout_sec=1.0):
+        if not self.resume_mission_client.wait_for_service(timeout_sec=1.0):
             self.logging_handler.append_log(
-                "[에러] 순찰 재개 서비스를 찾을 수 없습니다! (/gui/resume_patrol)"
+                "[에러] 미션 재개 서비스를 찾을 수 없습니다! (/gui/resume_mission)"
             )
         else:
             req = Trigger.Request()
-            future = self.resume_patrol_client.call_async(req)
-            future.add_done_callback(self.resume_patrol_callback)
+            future = self.resume_mission_client.call_async(req)
+            future.add_done_callback(self.resume_mission_callback)
         self.logging_handler.append_log("[안내] 화재상황 종료. 로봇 주행을 재개합니다")
 
         current_time = time.strftime("%Y-%m-%d %H:%M:%S")
         with open("event_log.txt", "a", encoding="utf-8") as f:
             f.write(
-                f"[{current_time}] FIRE_EVENT_CLEARED : 관리자 확인 완료 및 순찰 재개\n"
+                f"[{current_time}] FIRE_EVENT_CLEARED : 관리자 확인 완료 및 미션 재개\n"
             )
         self.fire_alert_played = False
 
@@ -477,22 +512,22 @@ class MainROSNode(Node):
             # 카메라에서 화재 감지 → 즉시 긴급정지
             self.handle_fire_detected()
 
-    def resume_patrol_callback(self, future):
+    def resume_mission_callback(self, future):
         try:
             response = future.result()
 
             if response.success:
                 self.logging_handler.append_log(
-                    f"[완료] 로봇 순찰 재개 성공: {response.message}"
+                    f"[완료] 로봇 미션 재개 성공: {response.message}"
                 )
             else:
                 self.logging_handler.append_log(
-                    f"[실패] 로봇 순찰 재개 거부: {response.message}"
+                    f"[실패] 로봇 미션 재개 거부: {response.message}"
                 )
 
         except Exception as e:
             self.logging_handler.append_log(
-                f"[오류] 순찰 재개 명령 전달 중 통신 에러: {e!s}"
+                f"[오류] 미션 재개 명령 전달 중 통신 에러: {e!s}"
             )
 
 
