@@ -1,28 +1,28 @@
 from __future__ import annotations
 
-from typing import Optional
-
 import rclpy
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
 
-from sensor_msgs.msg import LaserScan, BatteryState
-from nav_msgs.msg import Odometry
+try:
+    from limo_msgs.msg import LimoStatus
+except ImportError:
+    LimoStatus = None
 
-from tf2_ros import Buffer
-from tf2_ros import TransformListener
-from tf2_ros import TransformException
+from tf2_ros import Buffer, TransformException, TransformListener
 
 
 class RobotHealthChecker:
     """
-    TurtleBot3 하드웨어 준비 상태 확인
+    로봇(AgileX LIMO PRO) 하드웨어 준비 상태 확인
 
     확인 항목
     ----------
     - /scan
     - /odom
-    - /battery_state
+    - /limo_status (배터리 전압 등)
     - TF (odom -> base_link)
 
     모든 항목이 일정 시간 내 정상 수신되면
@@ -72,12 +72,13 @@ class RobotHealthChecker:
             10,
         )
 
-        self.node.create_subscription(
-            BatteryState,
-            "/battery_state",
-            self._on_battery,
-            10,
-        )
+        if LimoStatus is not None:
+            self.node.create_subscription(
+                LimoStatus,
+                "/limo_status",
+                self._on_limo_status,
+                10,
+            )
 
     ####################################################
     # callbacks
@@ -93,7 +94,7 @@ class RobotHealthChecker:
         self._odom_received = True
         self._last_odom = self.node.get_clock().now()
 
-    def _on_battery(self, msg: BatteryState):
+    def _on_limo_status(self, msg):
 
         self._battery_received = True
         self._last_battery = self.node.get_clock().now()
@@ -118,9 +119,7 @@ class RobotHealthChecker:
         if not self._scan_received:
             return False
 
-        elapsed = (
-            self.node.get_clock().now() - self._last_scan
-        ).nanoseconds / 1e9
+        elapsed = (self.node.get_clock().now() - self._last_scan).nanoseconds / 1e9
 
         return elapsed < self.SCAN_TIMEOUT
 
@@ -131,9 +130,7 @@ class RobotHealthChecker:
         if not self._odom_received:
             return False
 
-        elapsed = (
-            self.node.get_clock().now() - self._last_odom
-        ).nanoseconds / 1e9
+        elapsed = (self.node.get_clock().now() - self._last_odom).nanoseconds / 1e9
 
         return elapsed < self.ODOM_TIMEOUT
 
@@ -141,12 +138,16 @@ class RobotHealthChecker:
 
     def _is_battery_alive(self) -> bool:
 
+        if (
+            hasattr(self.node, "state_publisher")
+            and getattr(self.node.state_publisher, "battery_voltage", 0.0) > 0.0
+        ):
+            return True
+
         if not self._battery_received:
             return False
 
-        elapsed = (
-            self.node.get_clock().now() - self._last_battery
-        ).nanoseconds / 1e9
+        elapsed = (self.node.get_clock().now() - self._last_battery).nanoseconds / 1e9
 
         return elapsed < self.BATTERY_TIMEOUT
 
@@ -155,7 +156,6 @@ class RobotHealthChecker:
     def _is_tf_ready(self) -> bool:
 
         try:
-
             return self.tf_buffer.can_transform(
                 "odom",
                 "base_link",

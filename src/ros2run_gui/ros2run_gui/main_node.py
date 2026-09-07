@@ -9,7 +9,7 @@ from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QApplication
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
-from sensor_msgs.msg import BatteryState, CompressedImage
+from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Bool, Int32, String
 from std_srvs.srv import Trigger
 
@@ -24,7 +24,6 @@ from ros2run_interfaces.srv import (
     GetWaypoints,
     SetRemoteControl,
     StartMission,
-    CancelMission,
 )
 
 ROBOT = "csm@192.168.250.27"
@@ -73,7 +72,9 @@ class MainROSNode(Node):
         self.cmd_vel_pub = self.create_publisher(Twist, "/gui/cmd_vel", 10)
         self.fire_detected_pub = self.create_publisher(Bool, "/fire_detected", 10)
 
-        self.start_mission_client = self.create_client(StartMission, "/gui/start_mission")
+        self.start_mission_client = self.create_client(
+            StartMission, "/gui/start_mission"
+        )
         self.set_initial_pose_client = self.create_client(
             Trigger, "/gui/init_amcl_pose"
         )
@@ -102,9 +103,6 @@ class MainROSNode(Node):
         )
         self.heartbeat_sub = self.create_subscription(
             String, "/heartbeat", self.heartbeat_callback, 10
-        )
-        self.battery_sub = self.create_subscription(
-            BatteryState, "/battery_state", self.battery_callback, qos_profile
         )
         self.status_sub = self.create_subscription(
             RobotStatus, "/robot_status", self.robot_status_callback, 10
@@ -164,13 +162,13 @@ class MainROSNode(Node):
         self.get_logger().info(
             "백그라운드에서 경로 서비스(/gui/get_waypoints) 연결 및 데이터 로드를 시도합니다..."
         )
-        if not hasattr(self, 'check_timer') or self.check_timer is None:
+        if not hasattr(self, "check_timer") or self.check_timer is None:
             self.check_timer = self.create_timer(1.0, self.check_service_and_request)
 
     def check_service_and_request(self):
         """경로 데이터가 비어있고 요청 중이 아니면 서비스 가용성 확인 후 요청 전송"""
         if self.control_handler.loaded_routes:
-            if hasattr(self, 'check_timer') and self.check_timer is not None:
+            if hasattr(self, "check_timer") and self.check_timer is not None:
                 self.check_timer.cancel()
                 self.check_timer = None
             return
@@ -185,7 +183,10 @@ class MainROSNode(Node):
             future = self.cli_get_waypoints.call_async(req)
             future.add_done_callback(self.get_waypoints_callback)
         else:
-            self.get_logger().info("경로 데이터 서비스(/gui/get_waypoints) 대기 중...", throttle_duration_sec=3.0)
+            self.get_logger().info(
+                "경로 데이터 서비스(/gui/get_waypoints) 대기 중...",
+                throttle_duration_sec=3.0,
+            )
 
     def get_waypoints_callback(self, future):
         self._is_requesting_waypoints = False
@@ -202,7 +203,7 @@ class MainROSNode(Node):
                     self.logging_handler.append_log(
                         f"[안내] 경로 데이터 {len(self.control_handler.loaded_routes)}개 로드 완료!"
                     )
-                    if hasattr(self, 'check_timer') and self.check_timer is not None:
+                    if hasattr(self, "check_timer") and self.check_timer is not None:
                         self.check_timer.cancel()
                         self.check_timer = None
 
@@ -216,7 +217,9 @@ class MainROSNode(Node):
     def mission_status_callback(self, msg: MissionStatus):
         if msg.detail_message:
             if self.last_mission_log != msg.detail_message:
-                self.logging_handler.append_log(f"[{msg.mission_type}] {msg.detail_message}")
+                self.logging_handler.append_log(
+                    f"[{msg.mission_type}] {msg.detail_message}"
+                )
                 self.last_mission_log = msg.detail_message
 
         # MissionStatus.COMPLETED == 3
@@ -271,7 +274,9 @@ class MainROSNode(Node):
         path_type = self.ui.cb_path.currentText().strip()
         if not path_type and self.ui.cb_path.count() > 0:
             self.ui.cb_path.setCurrentIndex(0)
-            path_type = self.ui.cb_path.currentText().strip() or self.ui.cb_path.itemText(0)
+            path_type = (
+                self.ui.cb_path.currentText().strip() or self.ui.cb_path.itemText(0)
+            )
 
         if not path_type:
             self.logging_handler.append_log(
@@ -443,22 +448,22 @@ class MainROSNode(Node):
         if not self.fire_alert_played:
             self.status_handler.update_led_color(msg.data)
 
-    def battery_callback(self, msg):
-        self.battery = int(msg.percentage)
-        self.battery = max(0, min(100, self.battery))
-        self.voltage = msg.voltage
-        print(f"[배터리 확인] 퍼센트: {self.battery}%, 전압: {self.voltage}V")
-        self.telemetry_handler.update_battery(self.battery)
-        self.status_handler.receive_heartbeat()
-
-        if self.battery <= 35:
-            self.status_handler.update_led_color("green")
-
     def robot_status_callback(self, msg):
         if self.last_robot_state != msg.state:
             print(f"[디버그] 상태 로그 수신됨: {msg.state}")
             self.logging_handler.append_log(f"[알림] {msg.state}")
             self.last_robot_state = msg.state
+
+        # /robot_status 토픽으로부터 배터리 정보 갱신
+        if hasattr(msg, "battery_percentage"):
+            self.battery = int(msg.battery_percentage)
+            self.battery = max(0, min(100, self.battery))
+            self.voltage = getattr(msg, "battery_voltage", 0.0)
+            self.telemetry_handler.update_battery(self.battery)
+            self.status_handler.receive_heartbeat()
+
+            if self.battery <= 35:
+                self.status_handler.update_led_color("green")
 
         # 브링업 실행 감지: 경로 데이터가 비어있으면 백그라운드 재요청
         if not self.control_handler.loaded_routes:
