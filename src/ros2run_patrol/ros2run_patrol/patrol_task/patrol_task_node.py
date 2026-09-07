@@ -6,15 +6,14 @@ ros2run_patrol.patrol_task - Patrol Task Execution ROS 2 Node
 - wp8 집중 감시 구역 도착 시 센서 데이터(/sensor/flame 등) 및 카메라 캡처를 기록하고 화재 여부를 점검합니다.
 """
 
-import cv2
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
-from std_msgs.msg import Bool, Float32, String
 from std_msgs.msg import String
 
 from ros2run_interfaces.srv import WaypointTask
@@ -38,15 +37,21 @@ class PatrolTaskNode(Node):
         )
 
         # 센서 데이터 상태 관리
-
         self.latest_image_msg = None
 
+        # 센서 서브스크라이버 QoS 설정
+        sensor_qos = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            durability=DurabilityPolicy.VOLATILE,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=1,
+        )
 
         self.create_subscription(
             Image,
             "/camera/image_raw",
             self._image_callback,
-            10,
+            sensor_qos,
             callback_group=self.cb_group,
         )
 
@@ -63,23 +68,18 @@ class PatrolTaskNode(Node):
 
         self.get_logger().info("PatrolTaskNode가 성공적으로 기동되었습니다.")
 
-
     def _image_callback(self, msg: Image):
         # 이동 중 연산 자원 보호: 30FPS 실시간 변환을 지양하고 원시 메시지 참조만 가볍게 저장
         self.latest_image_msg = msg
 
-
     def _get_latest_image(self) -> np.ndarray | None:
-        """점검/촬영 필요 시점에만 온디맨드(On-Demand)로 변환 및 상하반전 처리"""
         """점검/촬영 필요 시점에만 온디맨드(On-Demand)로 변환 처리"""
         if self.latest_image_msg is None:
             return None
         try:
-            frame = self.bridge.imgmsg_to_cv2(
             return self.bridge.imgmsg_to_cv2(
                 self.latest_image_msg, desired_encoding="bgr8"
             )
-            return frame
         except Exception as e:
             self.get_logger().error(f"온디맨드 이미지 변환 실패: {e}")
             return None
