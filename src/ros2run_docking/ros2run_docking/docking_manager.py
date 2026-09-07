@@ -730,9 +730,9 @@ class DockingManager(Node):
 
         # (3) 도킹 대기점 좌표 설정 (docking_config.yaml 호환)
         station_prefix = f"docking_stations.station_{self.target_marker_id}"
-        self.declare_parameter(f"{station_prefix}.x", 0.538)
-        self.declare_parameter(f"{station_prefix}.y", 0.569)
-        self.declare_parameter(f"{station_prefix}.yaw", -0.009)
+        self.declare_parameter(f"{station_prefix}.x", -1.8036)
+        self.declare_parameter(f"{station_prefix}.y", 10.9605)
+        self.declare_parameter(f"{station_prefix}.yaw", 2.4311)
         self.declare_parameter(f"{station_prefix}.frame_id", "map")
 
         self.docking_wait_x = float(self.get_parameter(f"{station_prefix}.x").value)
