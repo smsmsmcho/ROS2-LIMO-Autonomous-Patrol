@@ -18,23 +18,17 @@ class InspectionLogger:
 
                 writer = csv.writer(f)
 
-                writer.writerow([
-                    "datetime",
-                    "waypoint",
-                    "temperature",
-                    "humidity",
-                    "flame",
-                    "image"
-                ])
+                writer.writerow(
+                    [
+                        "datetime",
+                        "waypoint",
+                        "is_facility_inspected",
+                        "is_facility_normal",
+                        "image",
+                    ]
+                )
 
-    def save(
-        self,
-        waypoint,
-        temperature,
-        humidity,
-        flame,
-        image
-    ):
+    def save(self, waypoint, is_facility_inspected, is_facility_normal, image):
 
         now = datetime.now()
 
@@ -42,11 +36,12 @@ class InspectionLogger:
 
             writer = csv.writer(f)
 
-            writer.writerow([
-                now.strftime("%Y-%m-%d %H:%M:%S"),
-                waypoint,
-                temperature,
-                humidity,
-                flame,
-                image
-            ])
+            writer.writerow(
+                [
+                    now.strftime("%Y-%m-%d %H:%M:%S"),
+                    waypoint,
+                    is_facility_inspected,
+                    is_facility_normal,
+                    image,
+                ]
+            )
