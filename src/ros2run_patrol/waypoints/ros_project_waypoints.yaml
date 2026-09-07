@@ -1,63 +1,188 @@
 frame_id: map
 initial_pose:
-  x: -1.804
-  y: -0.293
-  yaw: -0.009
+  x: -1.8036
+  y: 10.9605
+  yaw: -0.7105
+
 waypoints:
-  - name: wp1
-    x: -1.804
-    y: -0.293
-    yaw: -0.009
-  - name: wp2
-    x: -0.891
-    y: -0.254
-    yaw: 0.012
-  - name: wp3
-    x: -0.651
-    y: -1.512
-    yaw: -1.427
-  - name: wp4
-    x: -1.275
-    y: -1.965
-    yaw: -3.109
-  - name: wp5
-    x: -1.603
-    y: -1.119
-    yaw: 1.594
-  - name: wp6
-    x: -0.883
-    y: -1.725
-    yaw: 0.246
-  - name: wp7
-    x: -0.029
-    y: -0.749
-    yaw: 0.971
-  - name: wp8
-    x: 2.015
-    y: -2.299
-    yaw: 0.147
-    task_type: FACILITY_INSPECTION
-    task_param: 30.0
-  - name: wp9
-    x: 1.682
-    y: -0.636
-    yaw: 2.042
-  - name: wp10
-    x: 0.158
-    y: 0.046
-    yaw: 2.915
+  - name: home
+    x: -1.8036
+    y: 10.9605
+    yaw: -0.7105
+
+  - name: in
+    x: -1.3230
+    y: 9.2152
+    yaw: 0.6959
+
+  - name: section_1
+    x: -0.5040
+    y: 9.9334
+    yaw: 0.9976
+
+  - name: section_2
+    x: -0.8852
+    y: 11.4427
+    yaw: 0.7450
+
+  - name: section_3
+    x: 0.8392
+    y: 11.8830
+    yaw: -0.6953
+
+  - name: section_4
+    x: 0.8504
+    y: 13.2994
+    yaw: 0.7453
+
+  - name: section_5
+    x: -1.5480
+    y: 13.0741
+    yaw: -0.9997
+
+  - name: section_6
+    x: -2.1934
+    y: 13.5156
+    yaw: -0.9978
+
+  - name: out
+    x: -1.7830
+    y: 11.1241
+    yaw: -0.7611
+
+  - name: class_corridor_A
+    x: -1.8852
+    y: 7.8564
+    yaw: -0.7452
+
+  - name: class_corridor_B
+    x: 0.5854
+    y: 3.2745
+    yaw: -0.7134
+
+  - name: corridor_A
+    x: 12.9141
+    y: 1.2802
+    yaw: -0.0155
+
+  - name: corridor_B
+    x: -60.9266
+    y: -0.0594
+    yaw: -0.9996
+
+  - name: EV_A
+    x: -32.3897
+    y: -1.7117
+    yaw: -0.7211
+
+  - name: EV_B
+    x: -32.3689
+    y: -9.0497
+    yaw: -0.7162
+
+  - name: corridor_C
+    x: -60.9266
+    y: -10.6742
+    yaw: -0.9996
+
+  - name: corridor_D
+    x: -12.4949
+    y: -10.6742
+    yaw: 0.0320
+
+  - name: break_room_A
+    x: -18.0607
+    y: -8.9020
+    yaw: 0.6771
+
+  - name: break_room_B
+    x: -17.8387
+    y: -2.0629
+    yaw: 0.7180
+
+  - name: codelab_A
+    x: -7.4753
+    y: -2.0516
+    yaw: 0.0090
+
+  - name: codelab_B
+    x: -1.4683
+    y: -2.1029
+    yaw: -0.0206
+
+  - name: codelab_C
+    x: -3.7937
+    y: -3.8918
+    yaw: 0.6371
 
 trajectories:
-  - name: Traj1
+  # 1. 강의실 순찰 코스
+  - name: "class"
     waypoints:
-      - wp3
-      - wp5
-      - wp7
-      - wp9
-  - name: Traj2
+      - home
+      - in
+      - section_1
+      - section_2
+      - section_3
+      - section_4
+      - section_5
+      - section_6
+      - out
+      - home
+
+  # 2. 복도 및 휴게실 순찰 코스
+  - name: "corridor"
     waypoints:
-      - wp2
-      - wp4
-      - wp6
-      - wp8
-      - wp10
+      - home
+      - class_corridor_A
+      - class_corridor_B
+      - corridor_A
+      - corridor_B
+      - EV_A
+      - EV_B
+      - corridor_C
+      - corridor_D
+      - break_room_A
+      - break_room_B
+      - home
+
+  # 3. 코드랩 순찰 코스
+  - name: "codelab"
+    waypoints:
+      - home
+      - class_corridor_A
+      - class_corridor_B
+      - codelab_A
+      - codelab_B
+      - codelab_C
+      - home
+
+  # 4. 전체 통합 순찰 코스
+  - name: "full"
+    waypoints:
+      - home
+      - in
+      - section_1
+      - section_2
+      - section_3
+      - section_4
+      - section_5
+      - section_6
+      - out
+      - home
+      - class_corridor_A
+      - class_corridor_B
+      - corridor_A
+      - corridor_B
+      - EV_A
+      - EV_B
+      - corridor_C
+      - corridor_D
+      - break_room_A
+      - break_room_B
+      - class_corridor_A
+      - class_corridor_B
+      - codelab_A
+      - codelab_B
+      - codelab_C
+      - home

@@ -162,9 +162,7 @@ class PatrolManager(Node):
 
         if not self.route.load_route(request.route_id):
             response.success = False
-            response.message = (
-                f"경로 로드 실패: '{request.route_id}' (등록된 경로: Traj1, Traj2 등)"
-            )
+            response.message = f"경로 로드 실패: '{request.route_id}' (등록된 경로: class, corridor, codelab, full 등)"
             self.get_logger().error(response.message)
             return response
 

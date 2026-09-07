@@ -36,7 +36,7 @@ class RobotStateManager(Node):
         super().__init__("robot_state_manager")
 
         if not self.has_parameter("route_id"):
-            self.declare_parameter("route_id", "Traj1")
+            self.declare_parameter("route_id", "class")
         if not self.has_parameter("use_sim_time"):
             self.declare_parameter("use_sim_time", False)
         if not self.has_parameter("low_battery_threshold"):
@@ -48,7 +48,7 @@ class RobotStateManager(Node):
         self.fsm = RobotStateMachine()
 
         self.current_mission_type = "PATROL"
-        self.current_route_id = "Traj1"
+        self.current_route_id = "class"
         self.current_event = None
         self._battery_low_triggered = False
         self._amcl_auto_initialized = False

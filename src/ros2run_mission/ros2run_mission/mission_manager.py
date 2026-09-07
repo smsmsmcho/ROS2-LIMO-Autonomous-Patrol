@@ -14,31 +14,27 @@ ros2run_mission - Mission Manager Node
 - MissionManager는 하위 매니저의 내부 구현에 결합하지 않고 서비스/토픽 인터페이스를 조율한다.
 """
 
-from typing import Optional
-
 import rclpy
-from rclpy.node import Node
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
-
-from std_srvs.srv import Trigger
+from rclpy.node import Node
 from std_msgs.msg import Bool
+from std_srvs.srv import Trigger
 
+from ros2run_interfaces.msg import (
+    MissionStatus,
+    PatrolStatus,
+)
 from ros2run_interfaces.srv import (
-    StartMission,
     CancelMission,
+    StartMission,
     StartPatrol,
 )
 
-from ros2run_interfaces.msg import (
-    PatrolStatus,
-    MissionStatus,
-)
-
 from .mission_types import (
-    MissionType,
-    MissionState,
     MissionEvent,
+    MissionState,
+    MissionType,
 )
 
 
@@ -76,9 +72,7 @@ class MissionManager(Node):
         self._set_subscriptions()
         self._set_publishers()
 
-        self.get_logger().info(
-            "MissionManager 노드가 정상적으로 시작되었습니다."
-        )
+        self.get_logger().info("MissionManager 노드가 정상적으로 시작되었습니다.")
 
     # =============================================================
     # ROS Interface Setup
@@ -220,7 +214,9 @@ class MissionManager(Node):
                     self.get_logger().info(
                         f"PAUSED 상태인 {mission_type.value} 미션에 대해 start_mission 수신 -> 재개(resume) 처리 진행"
                     )
-                    return await self._handle_resume_mission(Trigger.Request(), response)
+                    return await self._handle_resume_mission(
+                        Trigger.Request(), response
+                    )
 
                 response.success = False
                 response.message = (
@@ -334,9 +330,7 @@ class MissionManager(Node):
         self._is_cancelling = True
         previous_mission = self.current_mission
 
-        success, message = await self._dispatch_cancel_mission(
-            previous_mission
-        )
+        success, message = await self._dispatch_cancel_mission(previous_mission)
         self._is_cancelling = False
 
         if success:
@@ -358,9 +352,7 @@ class MissionManager(Node):
             response.message = f"{previous_mission.value} 미션 취소 완료"
         else:
             response.success = False
-            response.message = (
-                f"{previous_mission.value} 미션 취소 실패: {message}"
-            )
+            response.message = f"{previous_mission.value} 미션 취소 실패: {message}"
 
         return response
 
@@ -371,16 +363,12 @@ class MissionManager(Node):
     async def _handle_pause_mission(self, request, response):
         if self.current_mission != MissionType.PATROL:
             response.success = False
-            response.message = (
-                f"현재 미션({self.current_mission.value})은 일시정지를 지원하지 않거나 실행 중이 아닙니다."
-            )
+            response.message = f"현재 미션({self.current_mission.value})은 일시정지를 지원하지 않거나 실행 중이 아닙니다."
             return response
 
         if self.current_state != MissionState.RUNNING:
             response.success = False
-            response.message = (
-                f"RUNNING 상태에서만 일시정지가 가능합니다. (현재 상태: {self.current_state.name})"
-            )
+            response.message = f"RUNNING 상태에서만 일시정지가 가능합니다. (현재 상태: {self.current_state.name})"
             return response
 
         if not self.stop_patrol_client.wait_for_service(timeout_sec=1.0):
@@ -416,9 +404,7 @@ class MissionManager(Node):
 
         if self.current_state != MissionState.PAUSED:
             response.success = False
-            response.message = (
-                f"PAUSED 상태에서만 재개가 가능합니다. (현재 상태: {self.current_state.name})"
-            )
+            response.message = f"PAUSED 상태에서만 재개가 가능합니다. (현재 상태: {self.current_state.name})"
             return response
 
         if not self.resume_patrol_client.wait_for_service(timeout_sec=1.0):
@@ -477,9 +463,7 @@ class MissionManager(Node):
             case MissionType.RETURN_START:
                 return await self._cancel_return_start()
             case _:
-                self.get_logger().warn(
-                    f"{mission_type.value} 미션 취소 구현 없음"
-                )
+                self.get_logger().warn(f"{mission_type.value} 미션 취소 구현 없음")
                 return False, f"미구현 미션 취소 유형: {mission_type.value}"
 
     # =============================================================
@@ -493,7 +477,7 @@ class MissionManager(Node):
             return False, err_msg
 
         request = StartPatrol.Request()
-        request.route_id = route_id or "Traj1"
+        request.route_id = route_id or "class"
 
         self.get_logger().info(
             f"PATROL 미션 요청 전송 → PatrolManager (route_id={request.route_id})"
@@ -588,7 +572,9 @@ class MissionManager(Node):
                 )
             else:
                 msg = res.message if res else "응답 없음"
-                self.get_logger().warn(f"❌ NavigationManager → RETURN_START FAILED: {msg}")
+                self.get_logger().warn(
+                    f"❌ NavigationManager → RETURN_START FAILED: {msg}"
+                )
                 self.current_state = MissionState.FAILED
                 self._publish_status(
                     event=MissionEvent.FAILED,
@@ -798,7 +784,7 @@ class MissionManager(Node):
         self,
         event: MissionEvent = MissionEvent.NONE,
         detail_message: str = "",
-        patrol_msg: Optional[PatrolStatus] = None,
+        patrol_msg: PatrolStatus | None = None,
     ):
         msg = MissionStatus()
 
@@ -825,7 +811,7 @@ class MissionManager(Node):
     # Utility
     # =============================================================
 
-    def _parse_mission_type(self, value) -> Optional[MissionType]:
+    def _parse_mission_type(self, value) -> MissionType | None:
         if value is None:
             return None
 
