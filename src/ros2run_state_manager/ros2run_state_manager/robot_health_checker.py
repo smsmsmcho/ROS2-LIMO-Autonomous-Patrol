@@ -160,6 +160,10 @@ class RobotHealthChecker:
                 "odom",
                 "base_link",
                 rclpy.time.Time(),
+            ) or self.tf_buffer.can_transform(
+                "odom",
+                "base_footprint",
+                rclpy.time.Time(),
             )
 
         except TransformException:

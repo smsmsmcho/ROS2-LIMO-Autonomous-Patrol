@@ -99,7 +99,7 @@ class MainROSNode(Node):
         )
 
         self.image_sub = self.create_subscription(
-            CompressedImage, self.image_topic, self.image_callback, 10
+            CompressedImage, self.image_topic, self.image_callback, qos_profile
         )
         self.heartbeat_sub = self.create_subscription(
             String, "/heartbeat", self.heartbeat_callback, 10

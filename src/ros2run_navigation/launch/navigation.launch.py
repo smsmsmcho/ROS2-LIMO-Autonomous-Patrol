@@ -86,9 +86,9 @@ def generate_launch_description():
     )
 
     # ros2run_patrol의 ros_project_waypoints.yaml에서 initial_pose 읽어와서 시작 위치 파라미터로 주입
-    start_x = -1.804
-    start_y = -0.293
-    start_yaw = -0.009
+    start_x = -1.8036
+    start_y = 10.9605
+    start_yaw = -0.7105
     start_frame_id = "map"
 
     try:
