@@ -6,7 +6,6 @@ ros2run_docking - Docking / Return Home Manager Node
 - /start_docking 서비스 수신 시 도킹 대기점까지 Nav2 자율주행 후, ArUco 정밀 시각 도킹을 수행하는 전담 노드입니다.
 """
 
-import cv2
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge, CvBridgeError
@@ -57,7 +56,6 @@ class DockingManager(Node):
             aruco_dictionary_name=self.aruco_dictionary_name,
             target_marker_id=self.target_marker_id,
             marker_size_m=self.marker_size_m,
-            flip_image=self.flip_image,
         )
 
         self.controller = DockingController(
@@ -280,10 +278,6 @@ class DockingManager(Node):
         except CvBridgeError as exc:
             self.get_logger().warn(f"cv_bridge 이미지 변환 실패: {exc}")
             return
-
-        # [이미지 수신 입구 사전 보정] 비전 검출 모듈 진입 전 무조건 정방향 이미지로 선행 처리
-        if self.flip_image:
-            frame = cv2.flip(frame, -1)
 
         observation, corners, selected_index = self.detector.process_frame(frame)
 
@@ -676,7 +670,6 @@ class DockingManager(Node):
         self.declare_parameter("aruco_dictionary", "DICT_4X4_50")
         self.declare_parameter("target_marker_id", 16)
         self.declare_parameter("marker_size_m", 0.10)
-        self.declare_parameter("flip_image", True)
 
         self.declare_parameter("pre_dock_distance_m", 0.50)
         self.declare_parameter("pre_dock_tolerance_m", 0.06)
@@ -734,7 +727,6 @@ class DockingManager(Node):
         self.aruco_dictionary_name = self.get_parameter("aruco_dictionary").value
         self.target_marker_id = int(self.get_parameter("target_marker_id").value)
         self.marker_size_m = float(self.get_parameter("marker_size_m").value)
-        self.flip_image = self._get_bool_parameter("flip_image")
 
         # (3) 도킹 대기점 좌표 설정 (docking_config.yaml 호환)
         station_prefix = f"docking_stations.station_{self.target_marker_id}"

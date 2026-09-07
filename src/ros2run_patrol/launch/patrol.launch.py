@@ -31,17 +31,10 @@ def generate_launch_description():
         description="웨이포인트 YAML 설정 파일 경로",
     )
 
-    declare_flip_camera_cmd = DeclareLaunchArgument(
-        "flip_camera",
-        default_value="true",
-        description="카메라 이미지 180도 상하반전(flip) 적용 여부",
-    )
-
     # 실행 설정(Launch Configurations) 참조
     use_sim_time = LaunchConfiguration("use_sim_time")
     route_id = LaunchConfiguration("route_id")
     waypoints_file = LaunchConfiguration("waypoints_file")
-    flip_camera = LaunchConfiguration("flip_camera")
 
     # patrol_manager 노드 설정
     patrol_manager_node = Node(
@@ -67,7 +60,6 @@ def generate_launch_description():
         parameters=[
             {
                 "use_sim_time": use_sim_time,
-                "flip_camera": flip_camera,
             }
         ],
     )
@@ -85,7 +77,6 @@ def generate_launch_description():
     ld.add_action(declare_use_sim_time_cmd)
     ld.add_action(declare_route_id_cmd)
     ld.add_action(declare_waypoints_file_cmd)
-    ld.add_action(declare_flip_camera_cmd)
 
     ld.add_action(log_info)
     ld.add_action(patrol_manager_node)

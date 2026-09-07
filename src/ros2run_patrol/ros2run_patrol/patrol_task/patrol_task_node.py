@@ -15,6 +15,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import Bool, Float32, String
+from std_msgs.msg import String
 
 from ros2run_interfaces.srv import WaypointTask
 
@@ -35,10 +36,6 @@ class PatrolTaskNode(Node):
         self.task_processor = WaypointTaskProcessor(
             logger_callback=self.get_logger().info
         )
-
-        # ROS 2 파라미터: 카메라 상하반전(flip_camera) 설정 (기본값 True)
-        self.declare_parameter("flip_camera", True)
-        self.flip_camera = bool(self.get_parameter("flip_camera").value)
 
         # 센서 데이터 상태 관리
 
@@ -64,9 +61,7 @@ class PatrolTaskNode(Node):
             callback_group=self.cb_group,
         )
 
-        self.get_logger().info(
-            f"PatrolTaskNode가 성공적으로 기동되었습니다. (flip_camera={self.flip_camera})"
-        )
+        self.get_logger().info("PatrolTaskNode가 성공적으로 기동되었습니다.")
 
 
     def _image_callback(self, msg: Image):
@@ -76,14 +71,14 @@ class PatrolTaskNode(Node):
 
     def _get_latest_image(self) -> np.ndarray | None:
         """점검/촬영 필요 시점에만 온디맨드(On-Demand)로 변환 및 상하반전 처리"""
+        """점검/촬영 필요 시점에만 온디맨드(On-Demand)로 변환 처리"""
         if self.latest_image_msg is None:
             return None
         try:
             frame = self.bridge.imgmsg_to_cv2(
+            return self.bridge.imgmsg_to_cv2(
                 self.latest_image_msg, desired_encoding="bgr8"
             )
-            if self.flip_camera:
-                frame = cv2.flip(frame, -1)
             return frame
         except Exception as e:
             self.get_logger().error(f"온디맨드 이미지 변환 실패: {e}")
