@@ -18,6 +18,7 @@ except ImportError:
 
 from ros2run_interfaces.msg import MissionStatus, PatrolStatus, RobotStatus
 
+from .events import Event
 from .states import RobotState
 
 
@@ -35,6 +36,9 @@ class RobotStatePublisher:
         self.route_id: str = "class"
         self.current_waypoint_index: int = 0
         self.total_waypoints: int = 0
+
+        # LIMO 하드웨어 제어 모드 추적 (1: Command/ROS 모드, 2: Remote/조종기 모드)
+        self._last_control_mode: int = 1
 
         # 배터리 변수 및 이동 평균(Moving Average) 필터 버퍼 (최근 20개 샘플)
         self.battery_percentage: float = 100.0
@@ -64,7 +68,7 @@ class RobotStatePublisher:
         self.timer = self.node.create_timer(1.0, self.publish_status)
 
     def _on_limo_status_received(self, msg) -> None:
-        """LIMO PRO의 /limo_status 토픽으로부터 배터리 전압(voltage) 수신 및 퍼센트 계산"""
+        """LIMO PRO의 /limo_status 토픽으로부터 배터리 전압 및 조종기 모드(control_mode) 수신"""
         voltage = float(getattr(msg, "battery_voltage", 0.0))
         self.battery_voltage = voltage
 
@@ -79,6 +83,35 @@ class RobotStatePublisher:
             raw_percentage = 0.0
 
         self._process_battery_data(raw_percentage, voltage=voltage)
+
+        # LIMO 하드웨어 조종기 모드(control_mode) 감지 및 전역 이벤트 연동
+        control_mode = int(getattr(msg, "control_mode", 1))
+        self._handle_control_mode_transition(control_mode)
+
+    def _handle_control_mode_transition(self, current_mode: int) -> None:
+        """하드웨어 조종기 스위치 ON/OFF 에지(Edge) 검출 및 FSM 전역 이벤트 전달"""
+        if current_mode == self._last_control_mode:
+            return
+
+        # 1 -> 2 : 조종기 스위치 ON (하드웨어 조종기 강제 개입)
+        if current_mode == 2 and self._last_control_mode != 2:
+            self.node.get_logger().warn(
+                "🎮 [RC_REMOTE] LIMO 하드웨어 조종기 스위치 ON 감지 -> 전역 원격 제어 모드로 강제 전이"
+            )
+            self.update_detailed_reason("RC_REMOTE: Physical Controller Override")
+            if hasattr(self.node, "_receive_event"):
+                self.node._receive_event(Event.RC_REMOTE)
+
+        # 2 -> 1 : 조종기 스위치 OFF (하드웨어 조종기 해제 및 복귀)
+        elif current_mode != 2 and self._last_control_mode == 2:
+            self.node.get_logger().info(
+                "🎮 [RC_REMOTE_FINISHED] LIMO 하드웨어 조종기 스위치 OFF 감지 -> 이전 작업 복귀"
+            )
+            self.update_detailed_reason("RC_REMOTE: Controller Released")
+            if hasattr(self.node, "_receive_event"):
+                self.node._receive_event(Event.RC_REMOTE_FINISHED)
+
+        self._last_control_mode = current_mode
 
     def _process_battery_data(
         self, raw_percentage: float, voltage: float = 0.0
