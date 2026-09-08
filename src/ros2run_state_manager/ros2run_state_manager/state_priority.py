@@ -36,10 +36,11 @@ STATE_PRIORITY = {
     Event.ADMIN_REMOTE: 6,
     Event.ADMIN_RESUME: 6,
     # ==========================
-    # 순찰 이벤트
+    # 미션 이벤트
     # ==========================
-    Event.PATROL_FINISHED: 7,
-    Event.START_PATROL: 7,
+    Event.MISSION_FINISHED: 7,
+    Event.START_MISSION: 7,
+    Event.CANCEL_MISSION: 7,
     # ==========================
     # 시스템 이벤트
     # ==========================

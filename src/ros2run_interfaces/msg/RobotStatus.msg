@@ -3,17 +3,23 @@
 
 std_msgs/Header header
 
-# 메인 FSM 상태 ("STARTUP", "STANDBY", "PATROL", "RETURN_HOME", "CHARGING", "EMERGENCY_STOP", "ERROR" 등)
+# 메인 FSM 상태 ("STARTUP", "STANDBY", "MISSION", "RETURN_HOME", "CHARGING", "EMERGENCY_STOP", "ERROR" 등)
 string state
 string detailed_reason
 
-# 순찰/미션 진행 정보
+# 미션 진행 정보
+# NONE
+# PATROL
+# DOCKING
+# RETURN_START
+string mission_type
 string route_id
 uint32 current_waypoint_index
 uint32 total_waypoints
 
 # 전원 및 배터리
 float32 battery_percentage
+float32 battery_voltage
 bool is_battery_low
 
 bool is_error

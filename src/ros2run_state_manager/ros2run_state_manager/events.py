@@ -8,25 +8,25 @@ class Event(Enum):
     BOOT_COMPLETED = auto()
 
     # ===========================
-    # STANDBY → PATROL
-    # 예약된 순찰 시작
+    # STANDBY → MISSION
+    # 미션 시작
     # ===========================
-    START_PATROL = auto()
+    START_MISSION = auto()
 
     # ===========================
-    # PATROL → STANDBY / IDLE
-    # 순찰 취소
+    # MISSION → RETURN_START
+    # 미션 취소
     # ===========================
-    CANCEL_PATROL = auto()
+    CANCEL_MISSION = auto()
 
     # ===========================
-    # PATROL -> PATROL_FINISHED
-    # 순찰 정상 종료
+    # MISSION -> RETURN_HOME
+    # 미션 정상 종료
     # ===========================
-    PATROL_FINISHED = auto()
+    MISSION_FINISHED = auto()
 
     # ===========================
-    # PATROL → ANOMALY_CHECK
+    # MISSION → ANOMALY_CHECK
     # anomaly_monitor가 이상 감지
     # ===========================
     ANOMALY_DETECTED = auto()
@@ -38,12 +38,12 @@ class Event(Enum):
     ANOMALY_CONFIRMED = auto()
 
     # ===========================
-    # PATROL -> NAVIGATION_FAILED
+    # MISSION -> NAVIGATION_FAILED
     # ===========================
     NAVIGATION_FAILED = auto()
 
     # ===========================
-    # ANOMALY_CHECK → PATROL
+    # ANOMALY_CHECK → MISSION
     # 오탐으로 판정
     # ===========================
     FALSE_ALARM = auto()
@@ -55,8 +55,8 @@ class Event(Enum):
     ADMIN_REMOTE = auto()
 
     # ===========================
-    # WAIT_ADMIN → PATROL
-    # 관리자가 순찰 재개 지시
+    # WAIT_ADMIN → MISSION
+    # 관리자가 미션 재개 지시
     # ===========================
     ADMIN_RESUME = auto()
 
@@ -104,7 +104,7 @@ class Event(Enum):
     RECOVER = auto()
 
     REMOTE_FINISHED = auto()
-    
+
     CONNECTION_LOST = auto()
 
     # ===========================

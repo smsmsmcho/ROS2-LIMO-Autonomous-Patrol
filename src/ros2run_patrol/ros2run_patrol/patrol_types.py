@@ -5,8 +5,8 @@ PatrolManager에서 사용하는 내부 전용 타입, Enum, Data Class 정의 �
 시스템 전체 FSM(RobotState)과 별개로 순찰 시나리오 진행을 위한 상태를 관리합니다.
 """
 
-from enum import IntEnum
 from dataclasses import dataclass
+from enum import IntEnum
 
 
 class PatrolState(IntEnum):
@@ -40,9 +40,11 @@ class WaypointTaskType(IntEnum):
     """
     순찰 지점 도착 후 로봇이 수행할 작업 유형
     """
+
     NONE = 0
-    DEFAULT_TASK = 1            # 일반 지점: 센서 기록 + 사진 촬영 + 대기
-    FIRE_SEARCH_AND_ALIGN = 2   # 집중 감시 구역: 회전 + YOLO 불 탐지 + 프레임 중앙 정렬 + 캡처
+    DEFAULT_TASK = 1  # 일반 지점: 센서 기록 + 사진 촬영 + 대기
+    FACILITY_INSPECTION = 2  # 시설물 점검: 회전 + YOLO 객체 탐지 + 캡처
+
 
 @dataclass
 class Waypoint:

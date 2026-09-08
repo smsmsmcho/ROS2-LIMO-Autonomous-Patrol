@@ -9,12 +9,9 @@ ros2run_docking - ArUco Visual Detector Module
 
 import math
 from dataclasses import dataclass
-from typing import Optional, Tuple, List
 
 import cv2
 import numpy as np
-from cv_bridge import CvBridge, CvBridgeError
-from sensor_msgs.msg import CompressedImage, CameraInfo
 
 
 @dataclass
@@ -22,6 +19,7 @@ class ArucoObservation:
     """
     카메라 세션에서 감지된 ArUco 마커의 3차원 위치 및 방위각 관측 정보
     """
+
     marker_id: int
     x_m: float
     y_m: float
@@ -42,24 +40,24 @@ class ArucoVisualDetector:
 
     def __init__(
         self,
-        aruco_dictionary_name: str = 'DICT_4X4_50',
+        aruco_dictionary_name: str = "DICT_4X4_50",
         target_marker_id: int = 16,
         marker_size_m: float = 0.10,
-        flip_image: bool = True,
     ) -> None:
         self.aruco_dictionary_name = aruco_dictionary_name
         self.target_marker_id = target_marker_id
         self.marker_size_m = marker_size_m
-        self.flip_image = flip_image
 
-        self.camera_matrix: Optional[np.ndarray] = None
-        self.dist_coeffs: Optional[np.ndarray] = None
+        self.camera_matrix: np.ndarray | None = None
+        self.dist_coeffs: np.ndarray | None = None
 
-        self.aruco_dict, self.aruco_params, self.aruco_detector = self._create_aruco_detector(
-            self.aruco_dictionary_name
+        self.aruco_dict, self.aruco_params, self.aruco_detector = (
+            self._create_aruco_detector(self.aruco_dictionary_name)
         )
 
-    def set_camera_info(self, camera_matrix: np.ndarray, dist_coeffs: np.ndarray) -> None:
+    def set_camera_info(
+        self, camera_matrix: np.ndarray, dist_coeffs: np.ndarray
+    ) -> None:
         """카메라 내장 행렬 및 왜곡 계수 설정"""
         self.camera_matrix = camera_matrix
         self.dist_coeffs = dist_coeffs
@@ -71,7 +69,7 @@ class ArucoVisualDetector:
     def process_frame(
         self,
         frame: np.ndarray,
-    ) -> Tuple[Optional[ArucoObservation], Optional[np.ndarray], Optional[int]]:
+    ) -> tuple[ArucoObservation | None, np.ndarray | None, int | None]:
         """
         입력받은 정방향 OpenCV 이미지를 기반으로 마커를 검출하고 관측 정보를 반환
         Returns:
@@ -107,8 +105,8 @@ class ArucoVisualDetector:
         self,
         frame: np.ndarray,
         corners,
-        observation: Optional[ArucoObservation],
-        selected_index: Optional[int],
+        observation: ArucoObservation | None,
+        selected_index: int | None,
         state_name: str,
         retry_count: int,
         max_retry_count: int,
@@ -119,9 +117,16 @@ class ArucoVisualDetector:
         h, w = debug.shape[:2]
         cv2.line(debug, (w // 2, 0), (w // 2, h), (255, 255, 255), 1)
 
-        state_text = f'state={state_name}'
+        state_text = f"state={state_name}"
         cv2.putText(
-            debug, state_text, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (255, 255, 0), 2, cv2.LINE_AA
+            debug,
+            state_text,
+            (10, 25),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.60,
+            (255, 255, 0),
+            2,
+            cv2.LINE_AA,
         )
 
         if observation is not None:
@@ -129,11 +134,29 @@ class ArucoVisualDetector:
             cy = int(observation.center_y)
             cv2.circle(debug, (cx, cy), 5, (0, 0, 255), -1)
 
-            info_1 = f'id={observation.marker_id} z={observation.z_m:.2f}m x={observation.x_m:.2f}m'
-            info_2 = f'bearing={observation.bearing_rad:.2f} retry={retry_count}/{max_retry_count}'
+            info_1 = f"id={observation.marker_id} z={observation.z_m:.2f}m x={observation.x_m:.2f}m"
+            info_2 = f"bearing={observation.bearing_rad:.2f} retry={retry_count}/{max_retry_count}"
 
-            cv2.putText(debug, info_1, (10, 55), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 255, 0), 2, cv2.LINE_AA)
-            cv2.putText(debug, info_2, (10, 85), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (0, 255, 0), 2, cv2.LINE_AA)
+            cv2.putText(
+                debug,
+                info_1,
+                (10, 55),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.60,
+                (0, 255, 0),
+                2,
+                cv2.LINE_AA,
+            )
+            cv2.putText(
+                debug,
+                info_2,
+                (10, 85),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.60,
+                (0, 255, 0),
+                2,
+                cv2.LINE_AA,
+            )
 
             if (
                 selected_index is not None
@@ -160,7 +183,7 @@ class ArucoVisualDetector:
         else:
             cv2.putText(
                 debug,
-                f'target marker({self.target_marker_id}) not found',
+                f"target marker({self.target_marker_id}) not found",
                 (10, 55),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.60,
@@ -171,7 +194,7 @@ class ArucoVisualDetector:
 
         return debug
 
-    def _select_marker_index(self, ids_flat: np.ndarray, corners) -> Optional[int]:
+    def _select_marker_index(self, ids_flat: np.ndarray, corners) -> int | None:
         """target_marker_id와 엄격하게 일치하는 마커 인덱스만 선택"""
         target_indices = np.where(ids_flat == self.target_marker_id)[0]
         if len(target_indices) > 0:
@@ -193,7 +216,7 @@ class ArucoVisualDetector:
         selected_index: int,
         image_width: int,
         image_height: int,
-    ) -> Optional[ArucoObservation]:
+    ) -> ArucoObservation | None:
         """3D Pose Estimation 계산 및 관측 데이터 생성"""
         if not self.is_camera_info_ready():
             return None
@@ -220,7 +243,11 @@ class ArucoVisualDetector:
 
         # 2D 이미지 센터 기반 방위각 계산 (카메라 프레임 중앙 정렬 시 100% 완전 직진 보장)
         pixel_dx = float(center[0] - image_width / 2.0)
-        focal_px = float(self.camera_matrix[0, 0]) if self.is_camera_info_ready() else float(image_width * 0.8)
+        focal_px = (
+            float(self.camera_matrix[0, 0])
+            if self.is_camera_info_ready()
+            else float(image_width * 0.8)
+        )
         bearing_rad = math.atan2(pixel_dx, focal_px)
         x_m = z_m * math.tan(bearing_rad)
 
@@ -234,7 +261,9 @@ class ArucoVisualDetector:
             float(marker_normal[0]),
             float(-marker_normal[2]),
         )
-        marker_normal_yaw_rad = math.atan2(math.sin(marker_normal_yaw_rad), math.cos(marker_normal_yaw_rad))
+        marker_normal_yaw_rad = math.atan2(
+            math.sin(marker_normal_yaw_rad), math.cos(marker_normal_yaw_rad)
+        )
 
         return ArucoObservation(
             marker_id=int(ids_flat[selected_index]),
@@ -250,23 +279,25 @@ class ArucoVisualDetector:
             area=float(area),
         )
 
-    def _create_aruco_detector(self, dictionary_name: str) -> Tuple:
+    def _create_aruco_detector(self, dictionary_name: str) -> tuple:
         """OpenCV ArUco Detector 생성"""
-        if not hasattr(cv2, 'aruco'):
-            raise RuntimeError('cv2.aruco 모듈이 존재하지 않습니다.')
+        if not hasattr(cv2, "aruco"):
+            raise RuntimeError("cv2.aruco 모듈이 존재하지 않습니다.")
 
         if not hasattr(cv2.aruco, dictionary_name):
-            raise RuntimeError(f'지원하지 않는 ArUco dictionary: {dictionary_name}')
+            raise RuntimeError(f"지원하지 않는 ArUco dictionary: {dictionary_name}")
 
-        aruco_dict = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary_name))
+        aruco_dict = cv2.aruco.getPredefinedDictionary(
+            getattr(cv2.aruco, dictionary_name)
+        )
 
-        if hasattr(cv2.aruco, 'DetectorParameters'):
+        if hasattr(cv2.aruco, "DetectorParameters"):
             aruco_params = cv2.aruco.DetectorParameters()
         else:
             aruco_params = cv2.aruco.DetectorParameters_create()
 
         aruco_detector = None
-        if hasattr(cv2.aruco, 'ArucoDetector'):
+        if hasattr(cv2.aruco, "ArucoDetector"):
             aruco_detector = cv2.aruco.ArucoDetector(aruco_dict, aruco_params)
 
         return aruco_dict, aruco_params, aruco_detector

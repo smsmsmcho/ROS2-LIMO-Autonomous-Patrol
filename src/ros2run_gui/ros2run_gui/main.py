@@ -182,13 +182,12 @@ class MainWindow(QMainWindow):
         status_layout.addWidget(self.cb_mission, 0, 1)
 
         self.cb_path = QComboBox()
-        self.cb_path.addItems(["경로 A", "경로 B"])
-        status_layout.addWidget(QLabel("순찰 경로 :"), 1, 0)
+        status_layout.addWidget(QLabel("임무 경로 :"), 1, 0)
         status_layout.addWidget(self.cb_path, 1, 1)
 
         self.prog_patrol = QProgressBar()
         self.prog_patrol.setValue(0)
-        status_layout.addWidget(QLabel("순찰 진행률 :"), 2, 0)
+        status_layout.addWidget(QLabel("임무 진행률 :"), 2, 0)
         status_layout.addWidget(self.prog_patrol, 2, 1)
 
         self.lbl_led_status = QLabel()
@@ -223,7 +222,7 @@ class MainWindow(QMainWindow):
         control_layout = QGridLayout(self.gb_control)
 
         self.btn_set_initial = QPushButton("Initial Pose 설정")
-        self.btn_start_mission = QPushButton("순찰 임무 시작")
+        self.btn_start_mission = QPushButton("임무 시작")
         control_layout.addWidget(self.btn_set_initial, 0, 0)
         control_layout.addWidget(self.btn_start_mission, 0, 1)
 

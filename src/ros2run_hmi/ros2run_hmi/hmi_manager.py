@@ -156,7 +156,7 @@ class HmiManager(Node):
             return
 
         # STATE_IDLE (0): 순찰 대기 중 (STANDBY) 1회 발동 (복귀 주행 중이 아닐 때만)
-        if current_state == PatrolStatus.STATE_IDLE and self._last_state != PatrolStatus.STATE_IDLE and self._last_robot_state not in ["RETURN_START", "RETURN_HOME", "PATROL"]:
+        if current_state == PatrolStatus.STATE_IDLE and self._last_state != PatrolStatus.STATE_IDLE and (self._last_robot_state not in ["RETURN_START", "RETURN_HOME"] and getattr(self, "_last_mission_type", "") != "PATROL"):
             self.get_logger().info("[HMI] 순찰 대기(STANDBY) 상태 피드백 작동!")
             self._set_led_color("BLUE_ON")
             self._speak_with_effect(
@@ -226,6 +226,7 @@ class HmiManager(Node):
     def _on_robot_status(self, msg: RobotStatus):
         """Private Callback: 로봇 전역 FSM 상태 변화 및 텔레메트리 수신"""
         current_state = msg.state
+        self._last_mission_type = getattr(msg, "mission_type", "")
 
         # 비순찰 상태(STANDBY 등) 배터리 부족 음성 안내 (StateManager의 is_battery_low 상태 플래그 관찰)
         is_low = getattr(msg, "is_battery_low", False)
@@ -245,7 +246,7 @@ class HmiManager(Node):
 
         if current_state != "WAIT_ADMIN":
             self._wait_admin_announced = False
-            if current_state not in ["PATROL", "WAIT_ADMIN"]:
+            if msg.mission_type != "PATROL" and current_state != "WAIT_ADMIN":
                 self._nav_failed = False
 
         if current_state == "WAIT_ADMIN":

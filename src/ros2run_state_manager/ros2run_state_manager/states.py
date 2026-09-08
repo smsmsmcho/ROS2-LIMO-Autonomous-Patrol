@@ -5,8 +5,8 @@ class RobotState(Enum):
     STARTUP = auto()
     # STANDBY	홈 위치에서 임무 대기
     STANDBY = auto()
-    # PATROL	지정된 순찰 경로를 반복 이동
-    PATROL = auto()
+    # MISSION	부여된 미션(순찰/배송 등) 수행 중
+    MISSION = auto()
     # ANOMALY_CHECK	감지된 이상 상황을 재확인
     ANOMALY_CHECK = auto()
     # WAIT_ADMIN	관리자 판단 결과 대기
@@ -23,7 +23,7 @@ class RobotState(Enum):
     ERROR = auto()
     # CONNECTION_LOST	네트워크 통신 유실 상태
     CONNECTION_LOST = auto()
-        
+
     RETURN_START = auto()
 
 

@@ -8,10 +8,16 @@ ros2run_state_manager - Robot State Publisher Module
 """
 
 from collections import deque
-from rclpy.node import Node
-from sensor_msgs.msg import BatteryState
 
-from ros2run_interfaces.msg import RobotStatus, PatrolStatus
+from rclpy.node import Node
+
+try:
+    from limo_msgs.msg import LimoStatus
+except ImportError:
+    LimoStatus = None
+
+from ros2run_interfaces.msg import MissionStatus, PatrolStatus, RobotStatus
+
 from .states import RobotState
 
 
@@ -25,60 +31,86 @@ class RobotStatePublisher:
 
         # 상세 사유 및 미션 상태 내부 변수
         self.detailed_reason: str = "System Initialized"
-        self.route_id: str = "Traj1"
+        self.mission_type: str = "NONE"
+        self.route_id: str = "class"
         self.current_waypoint_index: int = 0
         self.total_waypoints: int = 0
 
         # 배터리 변수 및 이동 평균(Moving Average) 필터 버퍼 (최근 20개 샘플)
         self.battery_percentage: float = 100.0
+        self.battery_voltage: float = 0.0
         self._battery_window = deque(maxlen=20)
 
         # ----------------------------------------------------------------------
         # 1. 퍼블리셔 설정 (/robot_status)
         # ----------------------------------------------------------------------
-        self.robot_status_pub = self.node.create_publisher(RobotStatus, "/robot_status", 10)
+        self.robot_status_pub = self.node.create_publisher(
+            RobotStatus, "/robot_status", 10
+        )
 
         # ----------------------------------------------------------------------
-        # 2. 서브스크립션 설정 (/battery_state)
+        # 2. 서브스크립션 설정 (/limo_status)
         # ----------------------------------------------------------------------
-        self.node.create_subscription(
-            BatteryState,
-            "/battery_state",
-            self._on_battery_received,
-            10
-        )
+        if LimoStatus is not None:
+            self.node.create_subscription(
+                LimoStatus, "/limo_status", self._on_limo_status_received, 10
+            )
+        else:
+            self.node.get_logger().info(
+                "limo_msgs 패키지가 설치되지 않은 환경입니다. (/limo_status 구독 비활성화)"
+            )
 
         # 1.0초 주기 상태 통합 퍼블리시 타이머
         self.timer = self.node.create_timer(1.0, self.publish_status)
 
-    def _on_battery_received(self, msg: BatteryState) -> None:
+    def _on_limo_status_received(self, msg) -> None:
+        """LIMO PRO의 /limo_status 토픽으로부터 배터리 전압(voltage) 수신 및 퍼센트 계산"""
+        voltage = float(getattr(msg, "battery_voltage", 0.0))
+        self.battery_voltage = voltage
+
+        # LIMO PRO 3S Li-ion 배터리 전압 -> 퍼센트(%) 변환 (10.2V ~ 12.6V 기준)
+        # 12.6V 이상: 100%, 10.2V 이하: 0%
+        V_MIN = 10.2
+        V_MAX = 12.6
+        if voltage > 0.0:
+            calc_pct = (voltage - V_MIN) / (V_MAX - V_MIN) * 100.0
+            raw_percentage = max(0.0, min(100.0, calc_pct))
+        else:
+            raw_percentage = 0.0
+
+        self._process_battery_data(raw_percentage, voltage=voltage)
+
+    def _process_battery_data(
+        self, raw_percentage: float, voltage: float = 0.0
+    ) -> None:
         """배터리 상세 데이터 갱신 (이동 평균 + 정수 반올림 가공) 및 저전량 모니터링 연동"""
-        percentage = float(msg.percentage)
-
-        # 1. 0.0 ~ 1.0 비율 범위인 경우 100을 곱해 퍼센트(0~100%)로 변환
-        if 0.0 <= percentage <= 1.0:
-            percentage = percentage * 100.0
-
-        # 2. 최종 퍼센트 범위를 0.0% ~ 100.0%로 정규화
-        raw_percentage = max(0.0, min(100.0, percentage))
-
-        # 3. 이동 평균(SMA, 윈도우 20개) 필터링으로 노이즈 흡수
+        # 이동 평균(SMA, 윈도우 20개) 필터링으로 노이즈 흡수
         self._battery_window.append(raw_percentage)
         sma_percentage = sum(self._battery_window) / len(self._battery_window)
 
-        # 4. 정수 단위 반올림(round) 가공으로 깔끔한 0~100% 정수 퍼센티지 완성
+        # 정수 단위 반올림(round) 가공으로 깔끔한 0~100% 정수 퍼센티지 완성
         rounded_percentage = float(round(sma_percentage))
-
         self.battery_percentage = rounded_percentage
 
-        # RobotStateManager 노드의 배터리 저전량 감지 메커니즘 호출 (정제된 정수 수치 전달)
+        # RobotStateManager 노드의 배터리 저전량 감지 메커니즘 호출 (정제된 정수 수치 및 전압 전달)
         if hasattr(self.node, "_on_battery_state"):
-            self.node._on_battery_state(rounded_percentage)
+            self.node._on_battery_state(rounded_percentage, voltage=voltage)
 
     def update_detailed_reason(self, reason: str) -> None:
         self.detailed_reason = reason
 
+    def update_mission_info(self, mission_status: MissionStatus) -> None:
+        if mission_status.mission_type:
+            self.mission_type = mission_status.mission_type
+        if mission_status.route_id:
+            self.route_id = mission_status.route_id
+        self.current_waypoint_index = mission_status.current_waypoint_index
+        self.total_waypoints = mission_status.total_waypoints
+        if mission_status.detail_message:
+            self.detailed_reason = mission_status.detail_message
+
     def update_patrol_info(self, patrol_status: PatrolStatus) -> None:
+        self.mission_type = "PATROL"
         if patrol_status.route_id:
             self.route_id = patrol_status.route_id
         self.current_waypoint_index = patrol_status.current_waypoint_index
@@ -98,12 +130,29 @@ class RobotStatePublisher:
         status_msg.state = current_state_name
         status_msg.detailed_reason = self.detailed_reason
 
+        # 미션 상태일 경우 현재 미션 유형 적용
+        if current_state_name == "MISSION":
+            status_msg.mission_type = (
+                self.mission_type
+                if self.mission_type != "NONE"
+                else getattr(self.node, "current_mission_type", "PATROL")
+            )
+        elif current_state_name == "RETURN_HOME":
+            status_msg.mission_type = "DOCKING"
+        elif current_state_name == "RETURN_START":
+            status_msg.mission_type = "RETURN_START"
+        else:
+            status_msg.mission_type = "NONE"
+
         status_msg.route_id = self.route_id
         status_msg.current_waypoint_index = self.current_waypoint_index
         status_msg.total_waypoints = self.total_waypoints
 
         status_msg.battery_percentage = float(self.battery_percentage)
-        status_msg.is_battery_low = bool(getattr(self.node, "_battery_low_triggered", False))
-        status_msg.is_error = (current_state_name == RobotState.ERROR.name)
+        status_msg.battery_voltage = float(self.battery_voltage)
+        status_msg.is_battery_low = bool(
+            getattr(self.node, "_battery_low_triggered", False)
+        )
+        status_msg.is_error = current_state_name == RobotState.ERROR.name
 
         self.robot_status_pub.publish(status_msg)

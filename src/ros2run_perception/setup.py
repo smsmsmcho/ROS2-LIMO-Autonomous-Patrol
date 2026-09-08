@@ -28,7 +28,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'fire_detect_manager = ros2run_perception.fire_detect_manager:main',
+
         ],
     },
 )

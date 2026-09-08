@@ -15,6 +15,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
     "msg/RobotStatus.msg"
     "msg/PatrolStatus.msg"
     "msg/AudioCommand.msg"
+    "msg/MissionStatus.msg"
     "srv/StartPatrol.srv"
     "srv/DispatchEvent.srv"
     "srv/DebugPatrol.srv"
@@ -23,6 +24,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
     "srv/GetWaypoints.srv"
     "srv/SetRemoteControl.srv"
     "srv/WaypointTask.srv"
+    "srv/StartMission.srv"
+    "srv/CancelMission.srv"
 
     DEPENDENCIES
     std_msgs
