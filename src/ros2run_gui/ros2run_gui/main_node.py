@@ -46,6 +46,7 @@ class MainROSNode(Node):
         self.last_camera_time = time.time()
         self.last_fire_detected_time = time.time()
         self.last_robot_state = ""
+        self._last_is_rc_override = False
         self.last_mission_log = ""
         self.current_progress = 0
         self._is_requesting_waypoints = False
@@ -449,10 +450,64 @@ class MainROSNode(Node):
             self.status_handler.update_led_color(msg.data)
 
     def robot_status_callback(self, msg):
-        if self.last_robot_state != msg.state:
-            print(f"[디버그] 상태 로그 수신됨: {msg.state}")
-            self.logging_handler.append_log(f"[알림] {msg.state}")
-            self.last_robot_state = msg.state
+        current_state = msg.state
+        detailed_reason = getattr(msg, "detailed_reason", "")
+        is_rc_override = "RC_REMOTE" in detailed_reason
+
+        state_changed = self.last_robot_state != current_state
+        rc_override_changed = self._last_is_rc_override != is_rc_override
+
+        if state_changed or (current_state == "REMOTE_CONTROL" and rc_override_changed):
+            print(
+                f"[디버그] 상태 로그 수신됨: {current_state} (상세: {detailed_reason})"
+            )
+            reason_info = f" ({detailed_reason})" if detailed_reason else ""
+            self.logging_handler.append_log(f"[상태 전환] {current_state}{reason_info}")
+
+            # 1. 원격 제어 모드(REMOTE_CONTROL) 진입 및 갱신
+            if current_state == "REMOTE_CONTROL":
+                self._last_is_rc_override = is_rc_override
+                self.ui.btn_remote_mode.blockSignals(True)
+                self.ui.btn_remote_mode.setChecked(True)
+                if is_rc_override:
+                    self.ui.btn_remote_mode.setText("원격 조종 모드 (하드웨어 조종기)")
+                    self.ui.set_directional_buttons_enabled(False)
+                    self.status_handler.update_led_color("orange")
+                    self.logging_handler.append_log(
+                        "🎮 [하드웨어 개입] LIMO 물리 조종기 스위치 ON -> 수동 제어로 전환됨 (UI 방향키 잠금)"
+                    )
+                else:
+                    self.ui.btn_remote_mode.setText("원격 조종 모드 (ON)")
+                    self.ui.set_directional_buttons_enabled(True)
+                    self.status_handler.update_led_color("orange")
+                self.ui.btn_remote_mode.blockSignals(False)
+
+            # 2. 원격 제어 모드에서 다른 상태로 복귀
+            elif self.last_robot_state == "REMOTE_CONTROL":
+                self._last_is_rc_override = False
+                self.ui.btn_remote_mode.blockSignals(True)
+                self.ui.btn_remote_mode.setChecked(False)
+                self.ui.btn_remote_mode.setText("원격 조종 모드 on/off")
+                self.ui.btn_remote_mode.blockSignals(False)
+                self.ui.set_directional_buttons_enabled(False)
+
+                if current_state == "MISSION":
+                    self.status_handler.update_led_color("blue")
+                    self.logging_handler.append_log(
+                        "🤖 [자동 복귀] 조종기 제어 해제 -> 자율 주행/미션 이어서 재개"
+                    )
+                elif current_state == "STANDBY":
+                    self.status_handler.update_led_color("green")
+                    self.logging_handler.append_log(
+                        "✅ [상태 복귀] 조종기 제어 해제 -> 대기(STANDBY) 모드 복귀"
+                    )
+                elif current_state == "RETURN_HOME":
+                    self.status_handler.update_led_color("blue")
+                    self.logging_handler.append_log(
+                        "🏠 [상태 복귀] 조종기 제어 해제 -> 복귀/도킹(RETURN_HOME) 재개"
+                    )
+
+            self.last_robot_state = current_state
 
         # /robot_status 토픽으로부터 배터리 정보 갱신
         if hasattr(msg, "battery_percentage"):
