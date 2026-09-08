@@ -35,7 +35,7 @@ class MainROSNode(Node):
         self.ui = ui_window
 
         self.declare_parameter("publish_debug_image", True)
-        self.declare_parameter("image_topic", "/camera/image_raw/compressed")
+        self.declare_parameter("image_topic", "/camera/color/image_raw/compressed")
         self.image_topic = self.get_parameter("image_topic").value
 
         self.bridge = CvBridge()
