@@ -733,6 +733,7 @@ class DockingManager(Node):
         self.declare_parameter(f"{station_prefix}.x", -1.8036)
         self.declare_parameter(f"{station_prefix}.y", 10.9605)
         self.declare_parameter(f"{station_prefix}.yaw", 2.4311)
+        self.declare_parameter(f"{station_prefix}.yaw", 1.6457)
         self.declare_parameter(f"{station_prefix}.frame_id", "map")
 
         self.docking_wait_x = float(self.get_parameter(f"{station_prefix}.x").value)
