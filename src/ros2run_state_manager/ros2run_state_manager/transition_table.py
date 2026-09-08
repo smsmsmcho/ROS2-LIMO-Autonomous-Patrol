@@ -16,14 +16,15 @@ Value
 ※ 실제 동작(Service / Action 호출)은 robot_state_manager에서 수행한다.
 """
 
-from .states import RobotState
 from .events import Event
+from .states import RobotState
 
 GLOBAL_TRANSITIONS = {
     # 어떤 상태(ANY)에서든 해당 이벤트 발생 시 전이되는 공통 전이 규칙
     Event.CONNECTION_LOST: RobotState.RETURN_START,
     Event.EMERGENCY: RobotState.EMERGENCY_STOP,
     Event.SYSTEM_ERROR: RobotState.ERROR,
+    Event.RC_REMOTE: RobotState.REMOTE_CONTROL,
 }
 
 TRANSITIONS = {
@@ -213,6 +214,10 @@ TRANSITIONS = {
     (
         RobotState.REMOTE_CONTROL,
         Event.REMOTE_FINISHED,
+    ): RobotState.STANDBY,
+    (
+        RobotState.REMOTE_CONTROL,
+        Event.RC_REMOTE_FINISHED,
     ): RobotState.STANDBY,
     (
         RobotState.REMOTE_CONTROL,

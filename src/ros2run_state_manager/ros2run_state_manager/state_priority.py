@@ -1,15 +1,12 @@
-
-from .states import RobotState
-
-
 from .events import Event
 
 # 숫자가 작을수록 우선순위가 높음
 STATE_PRIORITY = {
     # ==========================
-    # 최우선 (안전)
+    # 최우선 (안전 및 물리 하드웨어 개입)
     # ==========================
     Event.EMERGENCY: 1,
+    Event.RC_REMOTE: 1,
     # ==========================
     # 시스템 치명 오류
     # ==========================
@@ -48,5 +45,6 @@ STATE_PRIORITY = {
     Event.HOME_ARRIVED: 8,
     Event.CHARGING_COMPLETED: 8,
     Event.REMOTE_FINISHED: 8,
+    Event.RC_REMOTE_FINISHED: 8,
     Event.RECOVER: 8,
 }
