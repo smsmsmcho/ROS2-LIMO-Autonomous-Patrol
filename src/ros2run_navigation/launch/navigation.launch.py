@@ -45,16 +45,20 @@ def generate_launch_description():
         "autostart", default_value="true", description="Nav2 스택 자동 시작 여부"
     )
 
-    # LIMO PRO (wego_2d_nav) Nav2 diff 드라이브 파라미터 파일 경로 설정
-    try:
-        wego_nav_share_dir = get_package_share_directory("wego_2d_nav")
-        default_params_file = os.path.join(
-            wego_nav_share_dir, "params", "diff_navigation_params.yaml"
-        )
-    except Exception:
-        default_params_file = os.path.expanduser(
-            "~/wego_ws/src/wego_2d_nav/params/diff_navigation_params.yaml"
-        )
+    # LIMO PRO Nav2 diff 드라이브 파라미터 파일 경로 설정 (map_server 블록 포함된 자체 설정 우선 사용)
+    default_params_file = os.path.join(
+        pkg_ros2run_navigation, "config", "diff_navigation_params.yaml"
+    )
+    if not os.path.exists(default_params_file):
+        try:
+            wego_nav_share_dir = get_package_share_directory("wego_2d_nav")
+            default_params_file = os.path.join(
+                wego_nav_share_dir, "params", "diff_navigation_params.yaml"
+            )
+        except Exception:
+            default_params_file = os.path.expanduser(
+                "~/wego_ws/src/wego_2d_nav/params/diff_navigation_params.yaml"
+            )
 
     declare_params_file_cmd = DeclareLaunchArgument(
         "params_file",
