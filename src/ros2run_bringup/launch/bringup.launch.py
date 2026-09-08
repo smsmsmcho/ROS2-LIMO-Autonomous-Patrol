@@ -3,6 +3,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
@@ -50,6 +51,12 @@ def generate_launch_description():
         description="로봇 상태 머신의 초기 상태 (IDLE, PATROL 등)",
     )
 
+    declare_use_hardware_cmd = DeclareLaunchArgument(
+        "use_hardware",
+        default_value="false",
+        description="LIMO 하드웨어(Base, LiDAR, URDF, EKF) 통합 실행 여부 (단일 터미널 원터치 실행시 true)",
+    )
+
     # Launch Configuration 변수 참조
     use_sim_time = LaunchConfiguration("use_sim_time")
     use_mock = LaunchConfiguration("use_mock")
@@ -57,6 +64,23 @@ def generate_launch_description():
     map_yaml = LaunchConfiguration("map")
     route_id = LaunchConfiguration("route_id")
     initial_state = LaunchConfiguration("initial_state")
+    use_hardware = LaunchConfiguration("use_hardware")
+
+    # 0. LIMO 하드웨어 패키지 (Base, LiDAR, URDF, EKF) Launch 포함 (use_hardware가 true일 때 실행)
+    limo_hardware_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            [
+                PathJoinSubstitution(
+                    [
+                        FindPackageShare("ros2run_bringup"),
+                        "launch",
+                        "limo_hardware.launch.py",
+                    ]
+                )
+            ]
+        ),
+        condition=IfCondition(use_hardware),
+    )
 
     # 1. State Manager 패키지 Launch 포함
     state_manager_launch = IncludeLaunchDescription(
@@ -217,8 +241,10 @@ def generate_launch_description():
     ld.add_action(declare_map_yaml_cmd)
     ld.add_action(declare_route_id_cmd)
     ld.add_action(declare_initial_state_cmd)
+    ld.add_action(declare_use_hardware_cmd)
 
     ld.add_action(log_start)
+    ld.add_action(limo_hardware_launch)
     ld.add_action(state_manager_launch)
     ld.add_action(mission_launch)
     ld.add_action(navigation_launch)
