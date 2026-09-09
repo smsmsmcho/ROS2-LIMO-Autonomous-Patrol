@@ -56,24 +56,51 @@ class ArucoVisualDetector:
         )
 
     def set_camera_info(
-        self, camera_matrix: np.ndarray, dist_coeffs: np.ndarray
+        self,
+        camera_matrix: np.ndarray,
+        dist_coeffs: np.ndarray,
+        image_width: int = 640,
+        image_height: int = 480,
     ) -> None:
-        """카메라 내장 행렬 및 왜곡 계수 설정"""
+        """카메라 내장 행렬 및 왜곡 계수 설정 (K가 0인 미교정 카메라 감지 시 가상 행렬 자동 생성)"""
+        if (
+            camera_matrix is None
+            or camera_matrix.shape != (3, 3)
+            or camera_matrix[0, 0] <= 0.0
+            or camera_matrix[1, 1] <= 0.0
+        ):
+            focal_len = float(image_width * 0.8)
+            camera_matrix = np.array(
+                [
+                    [focal_len, 0.0, float(image_width) / 2.0],
+                    [0.0, focal_len, float(image_height) / 2.0],
+                    [0.0, 0.0, 1.0],
+                ],
+                dtype=np.float64,
+            )
+            dist_coeffs = np.zeros(5, dtype=np.float64)
+
         self.camera_matrix = camera_matrix
         self.dist_coeffs = dist_coeffs
 
     def is_camera_info_ready(self) -> bool:
         """CameraInfo 준비 여부 확인"""
-        return self.camera_matrix is not None and self.dist_coeffs is not None
+        if self.camera_matrix is None or self.dist_coeffs is None:
+            return False
+        if self.camera_matrix.shape != (3, 3):
+            return False
+        if self.camera_matrix[0, 0] <= 0.0 or self.camera_matrix[1, 1] <= 0.0:
+            return False
+        return True
 
     def process_frame(
         self,
         frame: np.ndarray,
-    ) -> tuple[ArucoObservation | None, np.ndarray | None, int | None]:
+    ) -> tuple[ArucoObservation | None, np.ndarray | None, int | None, list[int]]:
         """
         입력받은 정방향 OpenCV 이미지를 기반으로 마커를 검출하고 관측 정보를 반환
         Returns:
-            (observation, corners, selected_index)
+            (observation, corners, selected_index, detected_ids)
         """
         image_height, image_width = frame.shape[:2]
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -87,19 +114,20 @@ class ArucoVisualDetector:
             )
 
         if ids is None or len(ids) == 0:
-            return None, corners, None
+            return None, corners, None, []
 
         ids_flat = ids.flatten().astype(int)
+        detected_ids = ids_flat.tolist()
         selected_index = self._select_marker_index(ids_flat, corners)
 
         if selected_index is None:
-            return None, corners, None
+            return None, corners, None, detected_ids
 
         observation = self._make_observation(
             ids_flat, corners, selected_index, image_width, image_height
         )
 
-        return observation, corners, selected_index
+        return observation, corners, selected_index, detected_ids
 
     def draw_debug_image(
         self,
@@ -110,6 +138,7 @@ class ArucoVisualDetector:
         state_name: str,
         retry_count: int,
         max_retry_count: int,
+        detected_ids: list[int] | None = None,
     ) -> np.ndarray:
         """디버그 시각화 레이어 렌더링"""
         debug = frame.copy()
@@ -163,27 +192,14 @@ class ArucoVisualDetector:
                 and self.is_camera_info_ready()
                 and corners is not None
             ):
-                try:
-                    rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
-                        [corners[selected_index]],
-                        self.marker_size_m,
-                        self.camera_matrix,
-                        self.dist_coeffs,
-                    )
-                    cv2.drawFrameAxes(
-                        debug,
-                        self.camera_matrix,
-                        self.dist_coeffs,
-                        rvecs[0],
-                        tvecs[0],
-                        self.marker_size_m * 0.5,
-                    )
-                except Exception:
-                    pass
+                rvec, tvec = self._estimate_marker_pose(corners[selected_index])
+                if rvec is not None and tvec is not None:
+                    self._draw_axes(debug, rvec, tvec, self.marker_size_m * 0.5)
         else:
+            seen_text = f" (seen={detected_ids})" if detected_ids else ""
             cv2.putText(
                 debug,
-                f"target marker({self.target_marker_id}) not found",
+                f"target marker({self.target_marker_id}) not found{seen_text}",
                 (10, 55),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.60,
@@ -191,6 +207,24 @@ class ArucoVisualDetector:
                 2,
                 cv2.LINE_AA,
             )
+            if (
+                corners is not None
+                and detected_ids is not None
+                and len(corners) == len(detected_ids)
+            ):
+                for corner, mid in zip(corners, detected_ids):
+                    pts = corner.reshape(4, 2).astype(int)
+                    cv2.polylines(debug, [pts], True, (0, 165, 255), 2)
+                    cv2.putText(
+                        debug,
+                        f"ID:{mid}",
+                        (pts[0][0], max(15, pts[0][1] - 5)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.55,
+                        (0, 165, 255),
+                        2,
+                        cv2.LINE_AA,
+                    )
 
         return debug
 
@@ -209,6 +243,94 @@ class ArucoVisualDetector:
 
         return None
 
+    def _estimate_marker_pose(
+        self, corner: np.ndarray
+    ) -> tuple[np.ndarray | None, np.ndarray | None]:
+        """
+        OpenCV 버전 호환(4.7+ estimatePoseSingleMarkers 제거 대응) 3D 포즈 추정
+        Returns: (rvec, tvec) - 1D ndarray (shape (3,))
+        """
+        if not self.is_camera_info_ready():
+            return None, None
+
+        corner_2d = corner.reshape(4, 2).astype(np.float32)
+        half_size = self.marker_size_m / 2.0
+        obj_points = np.array(
+            [
+                [-half_size, half_size, 0.0],
+                [half_size, half_size, 0.0],
+                [half_size, -half_size, 0.0],
+                [-half_size, -half_size, 0.0],
+            ],
+            dtype=np.float32,
+        )
+
+        # 1. 최신/구버전 공통 표준 cv2.solvePnP (IPPE_SQUARE 또는 ITERATIVE)
+        try:
+            flags = (
+                cv2.SOLVEPNP_IPPE_SQUARE
+                if hasattr(cv2, "SOLVEPNP_IPPE_SQUARE")
+                else cv2.SOLVEPNP_ITERATIVE
+            )
+            success, rvec, tvec = cv2.solvePnP(
+                obj_points,
+                corner_2d,
+                self.camera_matrix,
+                self.dist_coeffs,
+                False,
+                flags,
+            )
+            if success and rvec is not None and tvec is not None:
+                return rvec.flatten(), tvec.flatten()
+        except Exception:
+            pass
+
+        # 2. 구버전 cv2.aruco.estimatePoseSingleMarkers fallback
+        if hasattr(cv2, "aruco") and hasattr(cv2.aruco, "estimatePoseSingleMarkers"):
+            try:
+                rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
+                    corner_2d.reshape(1, 4, 2),
+                    self.marker_size_m,
+                    self.camera_matrix,
+                    self.dist_coeffs,
+                )
+                if rvecs is not None and tvecs is not None and len(rvecs) > 0:
+                    return rvecs[0].flatten(), tvecs[0].flatten()
+            except Exception:
+                pass
+
+        return None, None
+
+    def _draw_axes(
+        self,
+        image: np.ndarray,
+        rvec: np.ndarray,
+        tvec: np.ndarray,
+        length: float,
+    ) -> None:
+        """OpenCV 버전 호환 축 렌더링"""
+        try:
+            if hasattr(cv2, "drawFrameAxes"):
+                cv2.drawFrameAxes(
+                    image,
+                    self.camera_matrix,
+                    self.dist_coeffs,
+                    rvec,
+                    tvec,
+                    length,
+                )
+            elif hasattr(cv2, "aruco") and hasattr(cv2.aruco, "drawAxis"):
+                cv2.aruco.drawAxis(
+                    image,
+                    self.camera_matrix,
+                    self.dist_coeffs,
+                    rvec,
+                    tvec,
+                    length,
+                )
+        except Exception:
+            pass
+
     def _make_observation(
         self,
         ids_flat: np.ndarray,
@@ -221,22 +343,13 @@ class ArucoVisualDetector:
         if not self.is_camera_info_ready():
             return None
 
-        try:
-            rvecs, tvecs, _ = cv2.aruco.estimatePoseSingleMarkers(
-                [corners[selected_index]],
-                self.marker_size_m,
-                self.camera_matrix,
-                self.dist_coeffs,
-            )
-        except Exception:
+        corner = corners[selected_index].reshape(4, 2)
+        rvec, tvec = self._estimate_marker_pose(corner)
+        if rvec is None or tvec is None:
             return None
 
-        corner = corners[selected_index].reshape(4, 2)
         center = corner.mean(axis=0)
         area = abs(cv2.contourArea(corner.astype(np.float32)))
-
-        tvec = tvecs[0][0]
-        rvec = rvecs[0][0]
 
         z_m = max(float(tvec[2]), 1e-3)
         y_m = float(tvec[1])

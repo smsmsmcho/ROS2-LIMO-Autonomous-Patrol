@@ -5,9 +5,13 @@
 docking_manager:
   ros__parameters:
     # 1. 기본 타겟 마커 설정
+    # 1. 기본 타겟 마커 및 카메라 토픽 설정
     target_marker_id: 16
     marker_size_m: 0.10
     aruco_dictionary: "DICT_4X4_50"
+    image_topic: "/camera/color/image_raw/compressed"
+    camera_info_topic: "/camera/color/camera_info"
+    cmd_vel_topic: "/cmd_vel"
 
     # 2. 도킹 대기점 목록 (Map Frame 기준)
     docking_stations:
@@ -15,8 +19,6 @@ docking_manager:
         marker_id: 16
         x: -1.8036
         y: 10.9605
-        # initial_pose(-0.7105 rad)에서 180도(+pi rad) 회전된 값
-        yaw: 2.4311
         # initial_pose(-1.4959 rad)에서 180도(+pi rad) 회전된 값
         yaw: 1.6457
         frame_id: "map"
@@ -31,4 +33,8 @@ docking_manager:
     min_approach_speed_mps: 0.04 # 최소 접근 전진 속도
     max_approach_speed_mps: 0.10 # 최대 접근 전진 속도
     align_angular_clamp_rps: 0.15 # 축 정렬 회전속도 제한 (터틀봇 0.08 -> LIMO 4륜 마찰 극복 0.15 rad/s)
+    min_active_angular_speed_rps: 0.18 # 4륜 스키드 정지 마찰력 극복 최소 회전 각속도 (rad/s)
+    align_angular_clamp_rps: 0.15 # 축 정렬 회전속도 제한 (LIMO 4륜 마찰 극복 0.15 rad/s)
+    approach_angular_clamp_rps: 0.20 # 직진 접근 시 회전속도 제한
+    align_forward_speed_mps: 0.03 # 정렬 중 미세 전진 속도 (LIMO 모터 구동 토크 확보)
     search_angular_speed_rps: 0.30 # 마커 탐색 회전 속도 (rad/s)

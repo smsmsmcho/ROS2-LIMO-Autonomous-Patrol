@@ -77,6 +77,7 @@ class DockingManager(Node):
             align_bearing_threshold_rad=self.align_bearing_threshold_rad,
             align_forward_speed_mps=self.align_forward_speed_mps,
             yaw_control_min_area=self.yaw_control_min_area,
+            min_active_angular_speed_rps=self.min_active_angular_speed_rps,
         )
 
         # ----------------------------------------------------------------------
@@ -255,9 +256,15 @@ class DockingManager(Node):
         if not self.detector.is_camera_info_ready():
             camera_matrix = self._parse_camera_matrix(msg.k)
             dist_coeffs = self._parse_dist_coeffs(msg.d)
-            self.detector.set_camera_info(camera_matrix, dist_coeffs)
+            w = msg.width if msg.width > 0 else 640
+            h = msg.height if msg.height > 0 else 480
+            self.detector.set_camera_info(camera_matrix, dist_coeffs, w, h)
+            fx, fy = (
+                self.detector.camera_matrix[0, 0],
+                self.detector.camera_matrix[1, 1],
+            )
             self.get_logger().info(
-                "CameraInfo 수신 완료: ArucoVisualDetector 포즈 추정 활성화"
+                f"CameraInfo 수신 완료: fx={fx:.1f}, fy={fy:.1f}, dist_coeffs_len={len(self.detector.dist_coeffs)} -> ArucoVisualDetector 포즈 추정 활성화"
             )
 
     def image_callback(self, msg: CompressedImage) -> None:
@@ -279,20 +286,27 @@ class DockingManager(Node):
             self.get_logger().warn(f"cv_bridge 이미지 변환 실패: {exc}")
             return
 
-        observation, corners, selected_index = self.detector.process_frame(frame)
+        observation, corners, selected_index, detected_ids = (
+            self.detector.process_frame(frame)
+        )
 
         if observation is not None:
             self.latest_observation = observation
             self.last_marker_time = self.get_clock().now()
         elif corners is not None and len(corners) > 0:
             if not self.detector.is_camera_info_ready():
-                self.get_logger().info(
-                    "⚠️ [VISION] 마커 감지되었으나 CameraInfo 미준비로 3D 포즈 계산 불가",
+                self.get_logger().warn(
+                    "⚠️ [VISION] 마커 감지되었으나 CameraInfo 미준비(또는 유효하지 않은 K/D)로 3D 포즈 계산 불가",
+                    throttle_duration_sec=3.0,
+                )
+            elif selected_index is not None:
+                self.get_logger().warn(
+                    f"⚠️ [VISION] 타겟 마커(ID: {self.target_marker_id}) 감지되었으나 3D 포즈 추정 실패 (카메라 내부 행렬/왜곡 파라미터 확인 필요)",
                     throttle_duration_sec=3.0,
                 )
             else:
                 self.get_logger().info(
-                    f"🔍 [VISION] 마커 {len(corners)}개 감지되었으나 타겟 ID({self.target_marker_id})와 불일치",
+                    f"🔍 [VISION] 마커 {len(corners)}개 감지됨 (감지된 ID: {detected_ids}), 타겟 ID({self.target_marker_id})와 불일치",
                     throttle_duration_sec=3.0,
                 )
 
@@ -305,6 +319,7 @@ class DockingManager(Node):
                 self.state.value,
                 self.retry_count,
                 self.max_retry_count,
+                detected_ids=detected_ids,
             )
             try:
                 debugout_msg = self.bridge.cv2_to_compressed_imgmsg(
@@ -376,18 +391,6 @@ class DockingManager(Node):
         )
 
     def handle_approach_pre_dock(self) -> None:
-        if self.latest_observation is not None and self.latest_observation.z_m <= 0.50:
-            observation_age = self._elapsed(self.last_marker_time)
-            if observation_age > 0.30:
-                self.get_logger().info(
-                    "📌 1차 접근 중 근접 마커 화각 이탈 감지: 도킹 밀착 단계로 직행합니다."
-                )
-                self.transition_to(
-                    DockState.CONTACT_PUSH, "1차 접근 근접 화각 이탈로 단자 밀착 직행"
-                )
-                self.publish_stop()
-                return
-
         obs = self.get_tracking_observation("1차 접근 중 마커 유실")
         if obs is None:
             return
@@ -411,18 +414,6 @@ class DockingManager(Node):
         )
 
     def handle_align_dock_axis(self) -> None:
-        if self.latest_observation is not None and self.latest_observation.z_m <= 0.50:
-            observation_age = self._elapsed(self.last_marker_time)
-            if observation_age > 0.30:
-                self.get_logger().info(
-                    "📌 축 정렬 중 근접 마커 화각 이탈 감지: 도킹 밀착 단계로 직행합니다."
-                )
-                self.transition_to(
-                    DockState.CONTACT_PUSH, "축 정렬 근접 화각 이탈로 단자 밀착 직행"
-                )
-                self.publish_stop()
-                return
-
         obs = self.get_tracking_observation("축 정렬 중 마커 유실")
         if obs is None:
             return
@@ -449,14 +440,18 @@ class DockingManager(Node):
         self.publish_cmd(linear_x, angular_z)
 
     def handle_final_approach(self) -> None:
-        # 최근 관측 데이터가 존재하고, 마커와의 마지막 거리가 45cm 이내였던 경우
-        if self.latest_observation is not None and self.latest_observation.z_m <= 0.45:
-            # 근접 접근 중 마커 테두리가 카메라 화각 밖으로 잘려서 obs가 None이 되더라도
-            # 후진(RECOVERY_BACKUP)으로 빠지지 않고 벽면 15cm 안전 유격 밀착(CONTACT_PUSH)으로 직행!
+        # 최근 관측 데이터가 존재하고, 마커와의 마지막 거리가 오르벡 카메라 근접 화각 이탈 한계 이내였던 경우
+        close_proximity_threshold = self.final_dock_distance_m + 0.03
+        if (
+            self.latest_observation is not None
+            and self.latest_observation.z_m <= close_proximity_threshold
+        ):
+            # 최종 근접 접근 중 마커 테두리가 카메라 화각 밖으로 잘려서 obs가 None이 되더라도
+            # 후진(RECOVERY_BACKUP)으로 빠지지 않고 단자 밀착(CONTACT_PUSH)으로 직행
             observation_age = self._elapsed(self.last_marker_time)
             if observation_age > 0.30:
                 self.get_logger().info(
-                    "📌 근접 마커 화각 이탈 감지: 최종 벽면 15cm 유격을 유지하며 도킹 밀착 단계로 직행합니다."
+                    f"📌 근접 마커 화각 이탈 감지 (z<={close_proximity_threshold:.2f}m): 단자 밀착 단계로 직행합니다."
                 )
                 self.transition_to(
                     DockState.CONTACT_PUSH, "근접 화각 이탈로 단자 밀착 직행"
@@ -658,8 +653,8 @@ class DockingManager(Node):
 
     def _init_parameters(self) -> None:
         """ROS 2 파라미터 선언 및 인스턴스 변수 로딩 헬퍼 함수"""
-        self.declare_parameter("image_topic", "/camera/image_raw/compressed")
-        self.declare_parameter("camera_info_topic", "/camera/camera_info")
+        self.declare_parameter("image_topic", "/camera/color/image_raw/compressed")
+        self.declare_parameter("camera_info_topic", "/camera/color/camera_info")
         self.declare_parameter("cmd_vel_topic", "/cmd_vel")
         self.declare_parameter(
             "debug_image_topic", "/charging_dock/debug_image/compressed"
@@ -671,9 +666,9 @@ class DockingManager(Node):
         self.declare_parameter("target_marker_id", 16)
         self.declare_parameter("marker_size_m", 0.10)
 
-        self.declare_parameter("pre_dock_distance_m", 0.50)
+        self.declare_parameter("pre_dock_distance_m", 0.55)
         self.declare_parameter("pre_dock_tolerance_m", 0.06)
-        self.declare_parameter("final_dock_distance_m", 0.18)
+        self.declare_parameter("final_dock_distance_m", 0.22)
         self.declare_parameter("lateral_tolerance_m", 0.035)
         self.declare_parameter("bearing_tolerance_rad", 0.060)
         self.declare_parameter("final_lateral_limit_m", 0.060)
@@ -694,18 +689,18 @@ class DockingManager(Node):
         self.declare_parameter("k_final_lateral", 0.90)
         self.declare_parameter("k_normal_yaw", 0.20)
 
-        # 정렬 단계 미세 조정을 위한 파라미터 (안정적인 제어를 위해 기본값을 낮게 설정)
+        # LIMO 4륜 스키드 마찰 극복 및 정렬 단계 미세 조정을 위한 파라미터
         self.declare_parameter("approach_angular_clamp_rps", 0.20)
-        self.declare_parameter("align_angular_clamp_rps", 0.08)
+        self.declare_parameter("align_angular_clamp_rps", 0.15)
         self.declare_parameter("align_bearing_threshold_rad", 0.12)
-        self.declare_parameter("align_forward_speed_mps", 0.012)
+        self.declare_parameter("align_forward_speed_mps", 0.03)
         self.declare_parameter("yaw_control_min_area", 375.0)
 
-        self.declare_parameter("min_active_angular_speed_rps", 0.12)
-        self.declare_parameter("search_angular_speed_rps", 0.35)
+        self.declare_parameter("min_active_angular_speed_rps", 0.18)
+        self.declare_parameter("search_angular_speed_rps", 0.30)
         self.declare_parameter("marker_lost_timeout_sec", 0.70)
         self.declare_parameter("stale_stop_timeout_sec", 0.20)
-        self.declare_parameter("contact_push_time_sec", 1.20)
+        self.declare_parameter("contact_push_time_sec", 1.50)
         self.declare_parameter("charge_verify_timeout_sec", 6.0)
         self.declare_parameter("recovery_backup_time_sec", 1.20)
         self.declare_parameter("max_retry_count", 3)
@@ -732,7 +727,6 @@ class DockingManager(Node):
         station_prefix = f"docking_stations.station_{self.target_marker_id}"
         self.declare_parameter(f"{station_prefix}.x", -1.8036)
         self.declare_parameter(f"{station_prefix}.y", 10.9605)
-        self.declare_parameter(f"{station_prefix}.yaw", 2.4311)
         self.declare_parameter(f"{station_prefix}.yaw", 1.6457)
         self.declare_parameter(f"{station_prefix}.frame_id", "map")
 
