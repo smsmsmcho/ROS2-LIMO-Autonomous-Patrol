@@ -89,3 +89,29 @@ local_costmap:
 inflation_radius: 0.25 # robot_radius의 크기(0.2)에 맞춰 0.13 > 0.25 로 변경
 
 결과 장애물의 판정이 너무 커져서 감소시킬 필요가 있음
+------------------------------------------------------
+2026.09.08
+1
+리모에 프로젝트 설치 및 브링업 하여 프로젝트 경유점 주행이 가능한 상태가 되도록 구성 완료
+rc_controller 강제 제어 상태 반영 작업 부분완료
+자물쇠 추가하여 최종yolo 모델 생성, tensorflow로 객체 이상상태 판단 모델 생성 완료
+필수 문서 md 검토 및 수정 작업 미완료
+주행 parameter수정 작업 미완료
+2
+yolo는 best.pt 파일만 생성, 아직 limo에 TensorRT 최적화 진행전 + (객체인식률이 많이 개선되었으나 자물쇠 인식 확인필요)
+tensorflow모델 생성은 완료했으나 train과 valid 쪽에 필요한 자물쇠 open사진 데이터셋과 창문 open 데이터 셋 개수가 모자라
+모델의 추론 정확도가 현저히 낮음.
+원활한 waypoint 주행을 위해 계속해서 parameter 수정 작업이 필요함
+waypoint 주행중 limo의 위치가 크게 변동하는 문제가 발생함
+3
+feature/changmin/mission-manager -> develop에 머지
+feature/changmin/rc-controller-sync 작업중
+
+4
+rc_controller 강제 제어 상태 반영 작업 리모에서 테스트 
+자물쇠와 창문 데이터셋을 구해 새로 학습후 tensor모델 limo에 맞게 변환
+주행 테스트 및 parameter 수정
+map을 실제 형태와 더 일치하도록 일부 수정
+waypoint의 좌표를 의도에 맞게 일부 수정
+5
+없음
