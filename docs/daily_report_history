@@ -92,11 +92,17 @@ inflation_radius: 0.25 # robot_radius의 크기(0.2)에 맞춰 0.13 > 0.25 로 �
 ------------------------------------------------------
 2026.09.08
 1
+박창민:
 리모에 프로젝트 설치 및 브링업 하여 프로젝트 경유점 주행이 가능한 상태가 되도록 구성 완료
 rc_controller 강제 제어 상태 반영 작업 부분완료
-자물쇠 추가하여 최종yolo 모델 생성, tensorflow로 객체 이상상태 판단 모델 생성 완료
+
+조성민: 자물쇠 추가하여 최종yolo 모델 생성, tensorflow로 객체 이상상태 판단 모델 생성 완료
+
+박준영:
 필수 문서 md 검토 및 수정 작업 미완료
 주행 parameter수정 작업 미완료
+
+한예훈: 주행 parameter수정 작업 미완료
 2
 yolo는 best.pt 파일만 생성, 아직 limo에 TensorRT 최적화 진행전 + (객체인식률이 많이 개선되었으나 자물쇠 인식 확인필요)
 tensorflow모델 생성은 완료했으나 train과 valid 쪽에 필요한 자물쇠 open사진 데이터셋과 창문 open 데이터 셋 개수가 모자라
@@ -108,10 +114,35 @@ feature/changmin/mission-manager -> develop에 머지
 feature/changmin/rc-controller-sync 작업중
 
 4
-rc_controller 강제 제어 상태 반영 작업 리모에서 테스트 
+rc_controller 강제 제어 상태 반영 작업 리모에서 테스트
 자물쇠와 창문 데이터셋을 구해 새로 학습후 tensor모델 limo에 맞게 변환
 주행 테스트 및 parameter 수정
 map을 실제 형태와 더 일치하도록 일부 수정
 waypoint의 좌표를 의도에 맞게 일부 수정
 5
 없음
+---------------------------------------------------------------
+2026.09.09
+1
+박창민:
+임무 주행 시작시 아예 처음부터 제대로 주행이 안되던 원인 확인 및 보완코드 적용 작업 완료
+터틀봇용 충전 도킹 기능 리모에서 작동하도록 변환 작업 완료
+리모에 gtts 설치 및 소리 나오는거 확인 및 기본스피커로 설정 구성 작업 부분완료
+리모 네트워크 유실 시 동작 기능 구현 작업 부분완료
+
+한예훈: map을 실제 형태와 더 일치하도록 일부 수정, 수정된 map에 맞춰를 waypoint 재지정 작업 부분완료
+조성민: 자물쇠 상태판단 모델 생성, yolo_object_detect 코드 수정작업 미완료
+
+2
+yolo모델과 tensorflow 모델간의 상호 충돌문제 발생
+
+3
+feature/changmin/rc-controller-sync -> develop 에 머지
+feature/changmin/improve-docking -> develop 에 머지
+feature/changmin/improve-network-disconnect 작업중
+
+4
+수정된 map과 waypoint를 가지고 리모 실주행 테스트 및 프로젝트에 적용예정
+yolo모델과 tensorflow 모델간의 상호 호완작업 진행
+리모에 모니터스피커를 기본스피커로 구성 작업
+네트워크 유실 시 동작 기능 구현 작업 및 리모 실주행 테스트

@@ -146,7 +146,9 @@ local_costmap:
   - 미션 상태 발행: `/mission_status` (`ros2run_interfaces/msg/MissionStatus`)
   - 미션 제어 서비스: `/start_mission`, `/cancel_mission`
   - 원격 관제 GUI(`ros2run_gui`), `robot_state_manager`, `test_cli`와의 상호 연동 완료.
-- **RC 조종기 동기화 진행**: `feature/changmin/rc-controller-sync` 브랜치에서 RC 조종기 제어 모드 구독, 강제 원격 제어 전역 이벤트 및 복귀 로직 연동 작업 진행 중.
+- **RC 조종기 동기화 머지 완료**: `feature/changmin/rc-controller-sync` -> `develop` 머지 완료. LIMO `/limo_status`의 `control_mode`(1: ROS 명령, 2: 물리 조종기)를 감지하여 조종기 스위치 ON 시 즉시 전역 `RC_REMOTE` 이벤트(우선순위 1)를 발생시켜 `REMOTE_CONTROL` 상태로 강제 전환하고, 해제 시 이전 상태(`MISSION`, `RETURN_HOME`, `STANDBY`)로 안전하게 복귀. 관제 GUI에 오렌지 LED 표시 및 방향키 잠금 연동.
+- **LIMO 정밀 도킹 변환 머지 완료**: `feature/changmin/improve-docking` -> `develop` 머지 완료. 터틀봇 도킹 코드를 LIMO 4륜 스키드 및 Orbbec 카메라 환경에 맞추어 변환 완료.
+- **네트워크 유실 대응 진행**: `feature/changmin/improve-network-disconnect` 브랜치에서 네트워크 유실 시 GUI 원격제어와 조종기 원격제어 분기 처리 작업 진행 중.
 
 ---
 
@@ -164,7 +166,8 @@ local_costmap:
 ## 20. 자동 실행
 
 - **LIMO PRO 하드웨어 통합 브링업 Launch 구축 완료**:
-  - `src/ros2run_bringup/launch/limo_hardware.launch.py` 추가: LIMO Base(모터/오돔/배터리), LIMO Description(URDF/TF), YDLiDAR(`/scan`), Robot Localization(EKF), Orbbec Camera 통합 실행.
+  - `src/ros2run_bringup/launch/limo_hardware.launch.py`: LIMO Base(모터/오돔/배터리), LIMO Description(URDF/TF), YDLiDAR(`/scan`), Robot Localization(EKF), Orbbec Camera 통합 실행.
+  - **중복 실행 방어 코드 추가**: `pgrep` 기반 프로세스 검사(`get_running_pids`)로 이미 백그라운드(`pm2`, `tmux` 등)에서 기동 중인 하드웨어 노드가 있을 경우 중복 실행을 자동으로 건너뛰어(SKIP) 시리얼 포트 점유 충돌 및 중복 노드 생성 방지.
   - `src/ros2run_bringup/launch/bringup.launch.py`에 `use_hardware:=true` 옵션을 추가하여 단일 명령어 원터치 시스템 기동 완성.
 - **시각화 뷰어 런치 추가**: `src/ros2run_bringup/launch/rviz.launch.py`를 통해 지도, 스캔, Costmap, AMCL 포즈 시각화 지원.
 - **프로세스 무중단 관리**: `pm2` 및 `tmux` 기반 자동 브링업 구성 완료.
@@ -174,7 +177,8 @@ local_costmap:
 ## 21. 실제 서비스 시연
 
 - LIMO 실차 상에 프로젝트 소스 설치 및 브링업 완료.
-- 경유점 주행 테스트 및 RC 조종기 강제 제어 상태 전환 테스트 착수.
+- 경유점 주행 테스트 및 RC 조종기 강제 제어 상태 전환 테스트 완료.
+- 충전 스테이션 ArUco 마커 기반 정밀 도킹 실차 주행 검증 완료.
 
 ---
 
@@ -184,6 +188,7 @@ local_costmap:
 - **2026-09-07 1차 주행 (T-007, T-011)**: corridor A 직후 회전 불가 발생, EV A $\rightarrow$ corridor C 이동 중 Wi-Fi 끊김으로 로봇 정지.
 - **2026-09-07 2차 주행 (T-007, T-001)**: corridor A $\rightarrow$ corridor B 이동 중 AMCL 추정 위치가 강의실 내부로 점프(수동 조작 복귀로 재수렴 확인).
 - **2026-09-08 실차 브링업 및 모델 시험 (T-012, T-009)**: 하드웨어 통합 브링업 원터치 기동 확인, 자물쇠 추가 최종 YOLO 모델 및 TensorFlow 모델 생성 평가 완료. 주행 중 위치 급변 튐 현상 지속 모니터링.
+- **2026-09-09 임무 주행 시작 및 도킹 변환 실차 검증 (T-001, T-003, T-010)**: 출발지(home) 중복 지정 문제 제거로 초기 주행 불가 문제 해결, 터틀봇 도킹 로직 LIMO 변환 및 스키드 마찰 보정/OpenCV solvePnP 적용으로 정밀 도킹 성공, 온보드 gTTS 설치 및 음성 출력 확인 완료. YOLO-TensorFlow 상호 충돌 분석.
 
 ---
 
@@ -197,6 +202,9 @@ local_costmap:
 6. **[Vision - TensorFlow 이상 판단 모델 데이터셋 부족 (09/08 추가)]**: TensorFlow 모델 생성은 완료하였으나, train과 valid에 필요한 자물쇠 Open 및 창문 Open 사진 데이터셋 부족으로 모델 추론 정확도가 현저히 낮음.
 7. **[Vision - YOLO TensorRT 최적화 및 자물쇠 인식 확인 필요 (09/08 추가)]**: 자물쇠를 추가한 최종 YOLO 가중치(`best.pt`)는 생성되었으나, LIMO(Jetson Orin Nano)상 TensorRT 최적화 진행 전이며 현장 자물쇠 인식률 검증이 필요함.
 8. **[Localization - Waypoint 주행 중 LIMO 위치 급변 (09/08 추가)]**: Waypoint 주행 중 LIMO의 AMCL 추정 위치가 크게 변동하는 문제가 지속 발생하여 원활한 주행을 위한 지도 및 파라미터 지속 보정이 요구됨.
+9. **[Nav2/Patrol - 임무 주행 시작 시 초기 기동 실패 (09/09 추가)]**: AMCL 초기 위치(`initial_pose`, home)와 Trajectory 첫 번째 경유점이 동일 좌표로 중복 지정되어 Nav2 목표 도달 판정 혼선 및 시작부터 주행 불가 현상 발생.
+10. **[Docking - LIMO 4륜 스키드 정지마찰 및 마커 탐지/화각 오류 (09/09 추가)]**: 터틀봇용 도킹 알고리즘을 LIMO에 적용 시 바닥 정지마찰력으로 회전 불량, OpenCV 4.7+ 포즈 추정 API 호환 문제, 마커 근접 시 화각 이탈로 인한 후진 루프 발생.
+11. **[Vision - YOLO 모델과 TensorFlow 모델 간 상호 충돌 (09/09 추가)]**: 객체 검출용 YOLO(PyTorch)와 시설물 상태(개폐/잠금) 판단용 TensorFlow 모델 동시 실행 시 GPU 메모리 및 런타임 간 상호 충돌 문제 발생.
 
 ---
 
@@ -210,7 +218,11 @@ local_costmap:
 6. **[Vision 이상판단 데이터 보강 조치 (09/08 추가)]**: 자물쇠 Open 및 창문 Open 상태의 추가 사진 데이터셋을 긴급 수집/보강하여 재학습을 수행하고, LIMO 온보드 환경에 맞추어 변환 진행 예정.
 7. **[Vision TensorRT 최적화 조치 (09/08 추가)]**: Jetson Orin Nano GPU 가속을 위해 YOLO `best.pt`를 TensorRT 엔진으로 변환하고, 현장에서 자물쇠 인식 정밀도 및 FPS 측정 실시 예정.
 8. **[지도 및 Waypoint 실차 보정 조치 (09/08 추가)]**: SLAM 지도를 실제 복도/강의실 형태와 더욱 일치하도록 일부 수정하고, Waypoint 좌표를 의도에 맞게 미세 조정. AMCL/Nav2 파라미터 지속 튜닝.
-9. **[RC 조종기 연동 조치 (09/08 추가)]**: `feature/changmin/rc-controller-sync` 작업을 통해 수동 조종기 강제 제어 모드 구독, 전역 이벤트 및 복귀 로직을 완성하고 LIMO 실차에서 테스트 진행.
+9. **[RC 조종기 연동 조치 (09/08 추가, 09/09 머지 완료)]**: `feature/changmin/rc-controller-sync` 작업을 통해 수동 조종기 강제 제어 모드 구독, 전역 이벤트(`RC_REMOTE`, 우선순위 1) 및 복귀 로직을 완성하고 develop 머지 완료.
+10. **[임무 시작 주행 오류 해결 조치 (09/09 추가)]**: `ros_project_waypoints.yaml`의 `class` Trajectory에서 시작점과 중복되는 첫 번째 `home` 경유점을 제거하여 `in`으로 직행하도록 수정하고, AMCL 초기 포즈 각도(`start_yaw: -1.4959`)를 보정하여 초기 기동 실패 문제 완전 해결.
+11. **[LIMO 도킹 변환 및 제어/비전 보완 조치 (09/09 추가, 머지 완료)]**: 스키드 마찰 극복을 위해 최소 회전 각속도(`min_active_angular_speed_rps: 0.18 rad/s`) 보장, OpenCV 버전 호환 `solvePnP` 기반 3D 포즈 추정 및 Orbbec 카메라 토픽 연동, 근접 화각 이탈 시 단자 밀착 직행(`CONTACT_PUSH`, 0.25m 임계치) 보완 완료 (`develop` 머지 완료).
+12. **[YOLO 및 TF 모델 상호 호환 조치 (09/09 추가)]**: 객체 검출(YOLO)과 상태 판정(TF) 모델 간 파이프라인 충돌을 해소하기 위해 프로세스 분리 또는 순차 추론(Sequential Inference) 구조로 상호 호환 작업 진행 중.
+13. **[HMI 오디오 및 네트워크 유실 조치 (09/09 추가)]**: LIMO에 gTTS 설치 및 음성 출력 확인 완료, 모니터 스피커를 기본 오디오 장치로 구성 중. 네트워크 단절 시 GUI 원격제어와 조종기 원격제어 분기 처리 개발 진행 중.
 
 ---
 
