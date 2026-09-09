@@ -45,9 +45,9 @@ def generate_launch_description():
         "autostart", default_value="true", description="Nav2 스택 자동 시작 여부"
     )
 
-    # LIMO PRO Nav2 diff 드라이브 파라미터 파일 경로 설정 (map_server 블록 포함된 자체 설정 우선 사용)
+    # LIMO PRO Nav2 RPP 파라미터 파일 경로 설정 (자체 navigation_params.yaml 사용)
     default_params_file = os.path.join(
-        pkg_ros2run_navigation, "config", "diff_navigation_params.yaml"
+        pkg_ros2run_navigation, "config", "navigation_params.yaml"
     )
     if not os.path.exists(default_params_file):
         try:
@@ -63,7 +63,7 @@ def generate_launch_description():
     declare_params_file_cmd = DeclareLaunchArgument(
         "params_file",
         default_value=default_params_file,
-        description="Nav2 커스텀 파라미터 YAML 파일의 전체 경로 (LIMO diff_navigation_params.yaml)",
+        description="Nav2 커스텀 파라미터 YAML 파일의 전체 경로 (navigation_params.yaml)",
     )
 
     # Launch Configurations
@@ -134,7 +134,7 @@ def generate_launch_description():
         ],
     )
 
-    # 실제 Nav2 Bringup Launch (params_file 인자를 통해 LIMO diff_navigation_params.yaml 파라미터를 Nav2 스택 전체에 전달)
+    # 실제 Nav2 Bringup Launch (params_file 인자를 통해 navigation_params.yaml 파라미터를 Nav2 스택 전체에 전달)
     nav2_stack_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             [
