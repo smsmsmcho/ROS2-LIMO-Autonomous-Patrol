@@ -364,13 +364,16 @@ class RobotStateManager(Node):
         self, previous_entry_state: RobotState
     ) -> RobotState:
         """
-        원격 제어 종료(REMOTE_FINISHED) 후 진입할 차기 상태 결정 핸들러
+        원격 제어 종료(REMOTE_FINISHED / RC_REMOTE_FINISHED) 후 진입할 차기 상태 결정 핸들러
         1. 미션 중(MISSION) 또는 관리자 대기(WAIT_ADMIN)에서 원격 제어 진입 -> 원격 종료 시 미션 재개(MISSION)
-        2. 그 외의 상태 -> STANDBY로 전환
+        2. 복귀 중(RETURN_HOME)에서 원격 제어 진입 -> 복귀 재개(RETURN_HOME)
+        3. 그 외의 상태 -> STANDBY로 전환
         """
         match previous_entry_state:
             case RobotState.MISSION | RobotState.WAIT_ADMIN:
                 return RobotState.MISSION
+            case RobotState.RETURN_HOME:
+                return RobotState.RETURN_HOME
             case _:
                 return RobotState.STANDBY
 
@@ -384,16 +387,19 @@ class RobotStateManager(Node):
         if event == Event.BATTERY_LOW:
             self._battery_low_triggered = True
 
-        # 원격 제어 진입 시 진입 전 상태 기록
-        if event == Event.ADMIN_REMOTE and self.fsm.state != RobotState.REMOTE_CONTROL:
+        # 원격 제어 진입 시 진입 전 상태 기록 (ADMIN_REMOTE 또는 RC_REMOTE)
+        if (
+            event in [Event.ADMIN_REMOTE, Event.RC_REMOTE]
+            and self.fsm.state != RobotState.REMOTE_CONTROL
+        ):
             self.remote_entry_previous_state = self.fsm.state
             self.get_logger().info(
-                f"원격 제어 진입 전 상태 기록: {self.remote_entry_previous_state.name}"
+                f"원격 제어 진입 전 상태 기록: {self.remote_entry_previous_state.name} (이벤트: {event.name})"
             )
 
-        # 원격 제어 종료 시 진입 전 상태에 따라 차기 상태 분기
+        # 원격 제어 종료 시 진입 전 상태에 따라 차기 상태 분기 (REMOTE_FINISHED 또는 RC_REMOTE_FINISHED)
         if (
-            event == Event.REMOTE_FINISHED
+            event in [Event.REMOTE_FINISHED, Event.RC_REMOTE_FINISHED]
             and self.fsm.state == RobotState.REMOTE_CONTROL
         ):
             entry_prev = getattr(
@@ -401,7 +407,7 @@ class RobotStateManager(Node):
             )
             target_state = self._determine_post_remote_state(entry_prev)
             self.get_logger().info(
-                f"원격 제어 종료: 진입전 상태={entry_prev.name} -> 전환 상태={target_state.name}"
+                f"원격 제어 종료({event.name}): 진입전 상태={entry_prev.name} -> 전환 상태={target_state.name}"
             )
             previous = self.fsm.state
             self.fsm.state = target_state
@@ -448,6 +454,7 @@ class RobotStateManager(Node):
                     )
 
             case RobotState.REMOTE_CONTROL:
+                self._stop_robot()
                 if previous_state == RobotState.CHARGING:
                     self.call_cancel_mission("DOCKING")
 

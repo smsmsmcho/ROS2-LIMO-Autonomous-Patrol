@@ -30,6 +30,7 @@ class StatusHandler:
             "blue": "blue",  # 주행 중
             "red": "red",  # 화재/비상 감지
             "yellow": "yellow",  # 센서 이상
+            "orange": "#ff8c00",  # 원격/수동 조종 개입
             "purple": "purple",  # 카메라 이상
             "pink": "pink",  # 통신 단절
             "gray": "gray",  # 대기 또는 기본 상태

@@ -408,8 +408,8 @@ class GuiInterfaceManager(Node):
             self.get_logger().error(response.message)
             return response
 
-        # 기본 초기 위치값 (-1.8036, 10.9605, -0.7105)
-        x, y, yaw, frame_id = -1.8036, 10.9605, -0.7105, "map"
+        # 기본 초기 위치값 (-1.8036, 10.9605, -1.4959)
+        x, y, yaw, frame_id = -1.8036, 10.9605, -1.4959, "map"
 
         # YAML 경로 탐색 후 initial_pose 읽기 시도
         yaml_path = self._resolve_yaml_path()

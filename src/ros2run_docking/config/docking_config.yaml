@@ -17,6 +17,8 @@ docking_manager:
         y: 10.9605
         # initial_pose(-0.7105 rad)에서 180도(+pi rad) 회전된 값
         yaw: 2.4311
+        # initial_pose(-1.4959 rad)에서 180도(+pi rad) 회전된 값
+        yaw: 1.6457
         frame_id: "map"
 
     # 3. LIMO 전면 카메라 시야 및 차체 크기 반영 거리 설정

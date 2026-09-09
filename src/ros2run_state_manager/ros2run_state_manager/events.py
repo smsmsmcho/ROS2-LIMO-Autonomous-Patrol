@@ -1,5 +1,6 @@
 from enum import Enum, auto
 
+
 class Event(Enum):
     # ===========================
     # STARTUP → STANDBY
@@ -104,6 +105,13 @@ class Event(Enum):
     RECOVER = auto()
 
     REMOTE_FINISHED = auto()
+
+    # ===========================
+    # ANY → REMOTE_CONTROL
+    # 하드웨어 RC 조종기 강제 개입 및 해제
+    # ===========================
+    RC_REMOTE = auto()
+    RC_REMOTE_FINISHED = auto()
 
     CONNECTION_LOST = auto()
 
