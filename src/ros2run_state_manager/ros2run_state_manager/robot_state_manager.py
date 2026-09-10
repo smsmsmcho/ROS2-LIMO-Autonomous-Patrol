@@ -416,6 +416,22 @@ class RobotStateManager(Node):
             self._publish_state()
             return
 
+        # 통신 유실(CONNECTION_LOST) 발생 시 상태별 처리
+        # - MISSION 상태: 오프라인 자율 주행 지속 (전이 없이 속행)
+        # - REMOTE_CONTROL 상태: 안전을 위해 FSM 전이(EMERGENCY_STOP) 진행
+        # - 기타 상태: 현재 상태 유지
+        if event == Event.CONNECTION_LOST:
+            if self.fsm.state == RobotState.MISSION:
+                self.get_logger().warn(
+                    "⚠️ 네트워크 연결 유실 감지: 자율 주행 모드이므로 현재 미션을 중단 없이 그대로 속행합니다."
+                )
+                return
+            elif self.fsm.state != RobotState.REMOTE_CONTROL:
+                self.get_logger().warn(
+                    f"⚠️ 네트워크 연결 유실 감지: 현재 상태({self.fsm.state.name})를 유지합니다."
+                )
+                return
+
         next_state = self.fsm.get_next_state(event)
 
         if next_state is None:
