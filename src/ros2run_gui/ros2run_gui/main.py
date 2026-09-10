@@ -286,6 +286,19 @@ class MainWindow(QMainWindow):
         # 우측 패널을 메인 레이아웃에 추가 (가로 비율 4 차지)
         self.main_layout.addLayout(right_panel_layout, stretch=4)
 
+    def set_estop_state(self, is_estop: bool):
+        """비상 정지 체결 여부에 따른 버튼 텍스트 및 스타일 토글"""
+        if is_estop:
+            self.btn_estop.setText("비상정지 해제 (STANDBY 복귀)")
+            self.btn_estop.setStyleSheet(
+                "background-color: #5cb85c; color: white; font-weight: bold; height: 35px;"
+            )
+        else:
+            self.btn_estop.setText("비상 정지 (E-STOP)")
+            self.btn_estop.setStyleSheet(
+                "background-color: #d9534f; color: white; font-weight: bold; height: 35px;"
+            )
+
     def closeEvent(self, event):
         event.accept()
 

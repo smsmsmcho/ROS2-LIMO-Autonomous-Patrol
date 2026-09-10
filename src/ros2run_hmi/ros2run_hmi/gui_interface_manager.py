@@ -58,6 +58,9 @@ class GuiInterfaceManager(Node):
         self.emergency_stop_client = self.create_client(
             Trigger, "/emergency_stop", callback_group=self.cb_group
         )
+        self.reset_standby_client = self.create_client(
+            Trigger, "/reset_to_standby", callback_group=self.cb_group
+        )
 
         # 2. mission_manager와 통신할 클라이언트 (미션 일시정지/재개)
         self.pause_mission_client = self.create_client(
@@ -151,6 +154,12 @@ class GuiInterfaceManager(Node):
             Trigger,
             "/gui/emergency_stop",
             self._emergency_stop_handler,
+            callback_group=self.cb_group,
+        )
+        self.create_service(
+            Trigger,
+            "/gui/reset_to_standby",
+            self._reset_to_standby_handler,
             callback_group=self.cb_group,
         )
 
@@ -460,6 +469,24 @@ class GuiInterfaceManager(Node):
         response.message = (
             "비상 정지 명령이 robot_state_manager로 성공적으로 전달되었습니다."
         )
+        return response
+
+    def _reset_to_standby_handler(self, request, response):
+        """GUI 비상 정지 해제 요청 -> robot_state_manager의 /reset_to_standby 서비스 호출 중계"""
+        self.get_logger().info(
+            "GUI 비상 정지 해제 명령 수신 -> robot_state_manager (/reset_to_standby) 호출 중계"
+        )
+        if not self.reset_standby_client.wait_for_service(timeout_sec=1.0):
+            response.success = False
+            response.message = (
+                "robot_state_manager (/reset_to_standby) 서비스에 연결할 수 없습니다."
+            )
+            self.get_logger().error(response.message)
+            return response
+
+        self.reset_standby_client.call_async(Trigger.Request())
+        response.success = True
+        response.message = "비상 정지 해제 명령이 성공적으로 전달되었습니다."
         return response
 
     def _network_disconnect_handler(self, request, response):
