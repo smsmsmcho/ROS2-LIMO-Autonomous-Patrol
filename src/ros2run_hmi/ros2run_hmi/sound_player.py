@@ -137,6 +137,11 @@ class SoundPlayer(Node):
             "네트워크 연결이 유실되었습니다.": "network_lost.mp3",
             "시작 지점으로 복귀합니다.": "return_start.mp3",
             "순찰이 취소되었습니다.": "patrol_cancel.mp3",
+            "조종기 모드를 시작합니다.": "rc_mode_start.mp3",
+            "조종기 모드를 종료합니다.": "rc_mode_end.mp3",
+            "원격 제어 모드가 시작되었습니다.": "remote_start.mp3",
+            "원격 제어가 종료되었습니다.": "remote_end.mp3",
+            "주행에 실패했습니다. 관리자 제어를 요청합니다.": "nav_failed.mp3",
         }
 
         # 1. 사전 생성된 MP3 오디오 파일 탐색 (ROS 2 표준 install share 경로 탐색)

@@ -28,6 +28,7 @@ class HmiManager(Node):
         self._last_state = -1
         self._last_patrol_event = 0
         self._last_robot_state = ""
+        self._last_detailed_reason = ""
         self._last_dock_state = ""
         self._last_waypoint_id = ""
         self._nav_failed = False
@@ -304,17 +305,27 @@ class HmiManager(Node):
             self._check_and_play_wait_admin_feedback(msg.detailed_reason)
 
         elif current_state == "REMOTE_CONTROL":
-            self.get_logger().info("[HMI] 원격 제어(REMOTE_CONTROL) 피드백 작동!")
+            self.get_logger().info(
+                f"[HMI] 원격 제어(REMOTE_CONTROL) 피드백 작동! (사유: {msg.detailed_reason})"
+            )
             self._set_led_color("CYAN_BLINK")
-            self._speak(text="원격 제어 모드가 시작되었습니다.")
+            if "RC" in msg.detailed_reason:
+                self._speak(text="조종기 모드를 시작합니다.")
+            else:
+                self._speak(text="원격 제어 모드가 시작되었습니다.")
 
         elif (
             current_state != "REMOTE_CONTROL"
             and self._last_robot_state == "REMOTE_CONTROL"
         ):
-            self.get_logger().info("[HMI] 원격 제어 종료 피드백 작동!")
+            self.get_logger().info(
+                f"[HMI] 원격 제어 종료 피드백 작동! (이전 사유: {self._last_detailed_reason})"
+            )
             self._set_led_color("BLUE_FLASH")
-            self._speak(text="원격 제어가 종료되었습니다.")
+            if "RC" in self._last_detailed_reason or "RC" in msg.detailed_reason:
+                self._speak(text="조종기 모드를 종료합니다.")
+            else:
+                self._speak(text="원격 제어가 종료되었습니다.")
 
         elif current_state == "RETURN_START":
             self.get_logger().info("[HMI] 시작점 복귀(RETURN_START) 피드백 작동!")
@@ -334,6 +345,7 @@ class HmiManager(Node):
                 self._speak("충전 지점으로 이동합니다.")
 
         self._last_robot_state = current_state
+        self._last_detailed_reason = msg.detailed_reason
 
     def _on_dock_state(self, msg: String):
         """Private Callback: /charging_dock/state 정밀 도킹 미시 상태 수신"""
@@ -378,9 +390,6 @@ class HmiManager(Node):
             # self._speak_with_effect(text="AMCL 초기 위치 설정이 완료되었습니다.", sound_id="standby")
         elif cmd == "ARRIVED":
             self._set_led_color("GREEN_FLASH")
-
-
-
 
         elif cmd == "EMERGENCY":
             self._set_led_color("RED_BLINK")
