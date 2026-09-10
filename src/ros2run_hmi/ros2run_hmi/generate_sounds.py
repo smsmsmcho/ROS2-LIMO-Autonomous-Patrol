@@ -1,15 +1,14 @@
 import os
+
 from gtts import gTTS
 
 # 오프라인에서 사용할 주요 안내 멘트 목록
 AUDIO_MAP = {
     # 네트워크 유실 / 귀환
-    "network_lost": "경고! 네트워크 연결이 유실되었습니다. 시작점으로 복귀합니다.",
+    "network_lost": "네트워크 연결이 유실되었습니다.",
     "return_start": "시작 지점으로 복귀합니다.",
-
     # 순찰 제어
     "patrol_cancel": "순찰이 취소되었습니다.",
-
 }
 
 # 저장 경로 지정

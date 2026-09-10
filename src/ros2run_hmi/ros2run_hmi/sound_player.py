@@ -47,21 +47,19 @@ class SoundPlayer(Node):
         self.create_service(SetBool, "/audio/set_mute", self._handle_set_mute)
         self.create_service(Trigger, "/audio/toggle_mute", self._handle_toggle_mute)
 
-        self._worker_thread = threading.Thread(
-            target=self._audio_worker,
-            daemon=True
-        )
+        self._worker_thread = threading.Thread(target=self._audio_worker, daemon=True)
         self._worker_thread.start()
 
         self.create_subscription(
-            AudioCommand,
-            self.topic_name,
-            self._audio_command_callback,
-            10
+            AudioCommand, self.topic_name, self._audio_command_callback, 10
         )
 
-        self.get_logger().info("sound_player (TTS 전담) 노드가 정상적으로 시작되었습니다.")
-        self.get_logger().info(f"구독 토픽: {self.topic_name}, 음소거 여부: {not self.enable_tts}")
+        self.get_logger().info(
+            "sound_player (TTS 전담) 노드가 정상적으로 시작되었습니다."
+        )
+        self.get_logger().info(
+            f"구독 토픽: {self.topic_name}, 음소거 여부: {not self.enable_tts}"
+        )
 
     def _handle_set_mute(self, request, response) -> SetBool.Response:
         mute = request.data
@@ -132,11 +130,12 @@ class SoundPlayer(Node):
             self.get_logger().error("mpg123 패키지가 시스템에 설치되어 있지 않습니다.")
             return
 
-        self.get_logger().info(f"[TTS 안내음 재생] \"{text}\"")
+        self.get_logger().info(f'[TTS 안내음 재생] "{text}"')
 
         # 사전 정의 텍스트 매핑 (파일명)
         AUDIO_TEXT_MAP = {
             "경고! 네트워크 연결이 유실되었습니다. 시작점으로 복귀합니다.": "network_lost.mp3",
+            "경고! 네트워크 연결이 유실되었습니다. 자율 임무를 계속 수행합니다.": "network_lost.mp3",
             "시작 지점으로 복귀합니다.": "return_start.mp3",
             "순찰이 취소되었습니다.": "patrol_cancel.mp3",
         }
@@ -147,7 +146,12 @@ class SoundPlayer(Node):
             local_mp3 = None
             try:
                 from ament_index_python.packages import get_package_share_directory
-                share_path = os.path.join(get_package_share_directory("ros2run_hmi"), "sounds", target_filename)
+
+                share_path = os.path.join(
+                    get_package_share_directory("ros2run_hmi"),
+                    "sounds",
+                    target_filename,
+                )
                 if os.path.isfile(share_path):
                     local_mp3 = share_path
             except Exception:
@@ -155,29 +159,28 @@ class SoundPlayer(Node):
 
             # Fallback: 소스/상대 경로 탐색
             if not local_mp3:
-                src_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "sounds", target_filename))
+                src_path = os.path.abspath(
+                    os.path.join(
+                        os.path.dirname(__file__), "..", "sounds", target_filename
+                    )
+                )
                 if os.path.isfile(src_path):
                     local_mp3 = src_path
 
             if local_mp3:
-                self.get_logger().info(f"[오프라인 사전 생성 오디오 재생] \"{text}\" ({local_mp3})")
+                self.get_logger().info(
+                    f'[오프라인 사전 생성 오디오 재생] "{text}" ({local_mp3})'
+                )
                 self._play_mp3_file(local_mp3)
                 return
 
         # 2. 온라인 gTTS 재생 및 임시 파일 사용
         mp3_path = None
         try:
-            with tempfile.NamedTemporaryFile(
-                delete=False,
-                suffix=".mp3"
-            ) as temp_mp3:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as temp_mp3:
                 mp3_path = temp_mp3.name
 
-            tts = gTTS(
-                text=text,
-                lang=self.tts_language,
-                slow=self.tts_slow
-            )
+            tts = gTTS(text=text, lang=self.tts_language, slow=self.tts_slow)
             tts.save(mp3_path)
             self._play_mp3_file(mp3_path)
 
@@ -200,7 +203,7 @@ class SoundPlayer(Node):
             self._current_process = subprocess.Popen(
                 ["mpg123", "-q", mp3_path],
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
             )
 
         try:
@@ -225,7 +228,7 @@ class SoundPlayer(Node):
         subprocess.run(
             ["pkill", "-f", "mpg123"],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL
+            stderr=subprocess.DEVNULL,
         )
 
 
