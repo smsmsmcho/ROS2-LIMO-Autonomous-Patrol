@@ -477,7 +477,7 @@ class MissionManager(Node):
             return False, err_msg
 
         request = StartPatrol.Request()
-        request.route_id = route_id or "class"
+        request.route_id = route_id or "Corridor"
 
         self.get_logger().info(
             f"PATROL 미션 요청 전송 → PatrolManager (route_id={request.route_id})"

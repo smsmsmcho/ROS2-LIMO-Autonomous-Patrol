@@ -163,7 +163,7 @@ class TestCLI(Node):
                 f'📍 [초기위치 설정 응답] success={res.success}, message="{res.message}"'
             )
 
-    def send_start_mission(self, mission_type="PATROL", route_id="class"):
+    def send_start_mission(self, mission_type="PATROL", route_id="Corridor"):
         req = StartMission.Request()
         req.mission_type = mission_type
         req.route_id = route_id
@@ -260,9 +260,9 @@ class TestCLI(Node):
             return
 
         route_input = input(
-            "▶ 순찰 경로 ID 입력 (예: class, corridor, codelab, full / 엔터: class): "
+            "▶ 순찰 경로 ID 입력 (예: ALL, Corridor, Elevator, Lounge, Codelab / 엔터: Corridor): "
         ).strip()
-        route_id = route_input if route_input else "class"
+        route_id = route_input if route_input else "Corridor"
         self.send_start_mission(mission_type="PATROL", route_id=route_id)
 
 

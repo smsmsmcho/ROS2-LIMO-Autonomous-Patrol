@@ -42,7 +42,7 @@ def generate_launch_description():
     )
 
     declare_route_id_cmd = DeclareLaunchArgument(
-        "route_id", default_value="class", description="순찰 경로 식별자(ID)"
+        "route_id", default_value="Corridor", description="순찰 경로 식별자(ID)"
     )
 
     declare_initial_state_cmd = DeclareLaunchArgument(

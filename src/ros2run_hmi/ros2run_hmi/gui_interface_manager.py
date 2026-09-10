@@ -184,7 +184,7 @@ class GuiInterfaceManager(Node):
         route_id = (
             request.route_id.strip()
             if request.route_id and request.route_id.strip()
-            else "class"
+            else "Corridor"
         )
         self.get_logger().info(
             f"GUI 미션 시작 요청 수신 -> mission_type: '{mission_type}', route_id: '{route_id}'"
@@ -417,8 +417,8 @@ class GuiInterfaceManager(Node):
             self.get_logger().error(response.message)
             return response
 
-        # 기본 초기 위치값 (-1.8036, 10.9605, -1.4959)
-        x, y, yaw, frame_id = -1.8036, 10.9605, -1.4959, "map"
+        # 기본 초기 위치값 (-2.709, 10.789, -1.583)
+        x, y, yaw, frame_id = -2.709, 10.789, -1.583, "map"
 
         # YAML 경로 탐색 후 initial_pose 읽기 시도
         yaml_path = self._resolve_yaml_path()

@@ -10,7 +10,7 @@ def generate_launch_description():
 
     # 실행 인자 선언 (시뮬레이션 전용 기본값 설정)
     declare_route_id_cmd = DeclareLaunchArgument(
-        "route_id", default_value="class", description="순찰 경로 식별자(ID)"
+        "route_id", default_value="Corridor", description="순찰 경로 식별자(ID)"
     )
 
     declare_travel_time_cmd = DeclareLaunchArgument(

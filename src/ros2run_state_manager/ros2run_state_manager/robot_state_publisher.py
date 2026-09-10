@@ -33,7 +33,7 @@ class RobotStatePublisher:
         # 상세 사유 및 미션 상태 내부 변수
         self.detailed_reason: str = "System Initialized"
         self.mission_type: str = "NONE"
-        self.route_id: str = "class"
+        self.route_id: str = "Corridor"
         self.current_waypoint_index: int = 0
         self.total_waypoints: int = 0
 
