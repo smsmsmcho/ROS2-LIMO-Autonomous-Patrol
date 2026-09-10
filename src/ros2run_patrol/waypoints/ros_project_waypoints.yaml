@@ -126,13 +126,11 @@ trajectories:
       - section_4
       - section_5
       - section_6
-      - out
       - home
 
   # 2. 복도 및 휴게실 순찰 코스
   - name: "corridor"
     waypoints:
-      - home
       - class_corridor_A
       - class_corridor_B
       - corridor_A
@@ -148,7 +146,6 @@ trajectories:
   # 3. 코드랩 순찰 코스
   - name: "codelab"
     waypoints:
-      - home
       - class_corridor_A
       - class_corridor_B
       - codelab_A
@@ -159,7 +156,6 @@ trajectories:
   # 4. 전체 통합 순찰 코스
   - name: "full"
     waypoints:
-      - home
       - in
       - section_1
       - section_2
@@ -167,7 +163,6 @@ trajectories:
       - section_4
       - section_5
       - section_6
-      - out
       - home
       - class_corridor_A
       - class_corridor_B
