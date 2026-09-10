@@ -1,6 +1,6 @@
 import sys
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (
     QApplication,
     QComboBox,
@@ -34,6 +34,13 @@ class MainWindow(QMainWindow):
 
         # 전체 레이아웃 (가로로 2분할: 좌측 Visual / 우측 나머지)
         self.main_layout = QHBoxLayout(self.centralwidget)
+
+        # 원격 조종 10Hz 연속 명령 타이머 설정
+        self.cmd_timer = QTimer(self)
+        self.cmd_timer.setInterval(100)  # 100ms (10Hz)
+        self.current_linear_x = 0.0
+        self.current_angular_z = 0.0
+        self.cmd_timer.timeout.connect(self._on_cmd_timer_tick)
 
         self.setup_fire_dialog()
 
@@ -144,14 +151,34 @@ class MainWindow(QMainWindow):
         self.set_directional_buttons_enabled(False)
         self.btn_remote_mode.toggled.connect(self.on_remote_mode_toggled)
 
-        self.btn_up.pressed.connect(lambda: self.sig_cmd_vel.emit(0.2, 0.0))
-        self.btn_up.released.connect(lambda: self.sig_cmd_vel.emit(0.0, 0.0))
-        self.btn_down.pressed.connect(lambda: self.sig_cmd_vel.emit(-0.2, 0.0))
-        self.btn_down.released.connect(lambda: self.sig_cmd_vel.emit(0.0, 0.0))
-        self.btn_left.pressed.connect(lambda: self.sig_cmd_vel.emit(0.0, 0.5))
-        self.btn_left.released.connect(lambda: self.sig_cmd_vel.emit(0.0, 0.0))
-        self.btn_right.pressed.connect(lambda: self.sig_cmd_vel.emit(0.0, -0.5))
-        self.btn_right.released.connect(lambda: self.sig_cmd_vel.emit(0.0, 0.0))
+        self.btn_up.pressed.connect(lambda: self._on_direction_pressed(0.2, 0.0))
+        self.btn_up.released.connect(self._on_direction_released)
+        self.btn_down.pressed.connect(lambda: self._on_direction_pressed(-0.2, 0.0))
+        self.btn_down.released.connect(self._on_direction_released)
+        self.btn_left.pressed.connect(lambda: self._on_direction_pressed(0.0, 0.5))
+        self.btn_left.released.connect(self._on_direction_released)
+        self.btn_right.pressed.connect(lambda: self._on_direction_pressed(0.0, -0.5))
+        self.btn_right.released.connect(self._on_direction_released)
+
+    def _on_direction_pressed(self, linear_x: float, angular_z: float):
+        """방향 버튼을 누르고 있는 동안 10Hz 속도 명령 지속 전송 시작"""
+        self.current_linear_x = linear_x
+        self.current_angular_z = angular_z
+        self.sig_cmd_vel.emit(self.current_linear_x, self.current_angular_z)
+        if not self.cmd_timer.isActive():
+            self.cmd_timer.start()
+
+    def _on_direction_released(self):
+        """방향 버튼에서 손을 떼었을 때 타이머 중단 및 안전 정지 명령 전송"""
+        if self.cmd_timer.isActive():
+            self.cmd_timer.stop()
+        self.current_linear_x = 0.0
+        self.current_angular_z = 0.0
+        self.sig_cmd_vel.emit(0.0, 0.0)
+
+    def _on_cmd_timer_tick(self):
+        """100ms(10Hz) 주기 타이머 틱: 현재 활성화된 방향 속도 스트리밍"""
+        self.sig_cmd_vel.emit(self.current_linear_x, self.current_angular_z)
 
     def set_directional_buttons_enabled(self, state: bool):
         self.btn_up.setEnabled(state)
@@ -160,6 +187,8 @@ class MainWindow(QMainWindow):
         self.btn_right.setEnabled(state)
 
     def on_remote_mode_toggled(self, checked: bool):
+        if not checked and self.cmd_timer.isActive():
+            self._on_direction_released()
         self.set_directional_buttons_enabled(checked)
         self.btn_remote_mode.setText(
             "원격 조종 모드 (ON)" if checked else "원격 조종 모드 (OFF)"
