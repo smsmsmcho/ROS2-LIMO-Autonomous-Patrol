@@ -21,7 +21,7 @@ from .states import RobotState
 
 GLOBAL_TRANSITIONS = {
     # 어떤 상태(ANY)에서든 해당 이벤트 발생 시 전이되는 공통 전이 규칙
-    Event.CONNECTION_LOST: RobotState.RETURN_START,
+    # (CONNECTION_LOST는 자율 주행 지속을 위해 전역 전이에서 제외되며, REMOTE_CONTROL에서만 EMERGENCY_STOP으로 전이됨)
     Event.EMERGENCY: RobotState.EMERGENCY_STOP,
     Event.SYSTEM_ERROR: RobotState.ERROR,
     Event.RC_REMOTE: RobotState.REMOTE_CONTROL,
