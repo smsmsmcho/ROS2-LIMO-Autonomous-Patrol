@@ -327,6 +327,19 @@ class HmiManager(Node):
             else:
                 self._speak(text="원격 제어가 종료되었습니다.")
 
+        elif current_state == "EMERGENCY_STOP":
+            self.get_logger().warn("[HMI] 비상 정지(EMERGENCY_STOP) 피드백 작동!")
+            self._set_led_color("RED_BLINK")
+            self._speak_with_effect(
+                text="비상 정지가 작동되었습니다. 모든 임무가 취소됩니다.",
+                sound_id="error",
+            )
+
+        elif current_state == "STANDBY" and self._last_robot_state == "EMERGENCY_STOP":
+            self.get_logger().info("[HMI] 비상 정지 해제(STANDBY 복귀) 피드백 작동!")
+            self._set_led_color("GREEN_FLASH")
+            self._speak("비상 정지가 해제되었습니다. 대기 모드로 전환합니다.")
+
         elif current_state == "RETURN_START":
             self.get_logger().info("[HMI] 시작점 복귀(RETURN_START) 피드백 작동!")
             self._set_led_color("YELLOW_BLINK")

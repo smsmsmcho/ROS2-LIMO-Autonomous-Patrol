@@ -1,5 +1,3 @@
-import subprocess
-
 import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
@@ -136,12 +134,12 @@ class RobotStateManager(Node):
 
     def _on_emergency_stop(self, request, response):
         self.get_logger().error(
-            "🚨 [EMERGENCY STOP] 비상 정지 요청 수신! 정지 및 시스템 종료를 진행합니다."
+            "🚨 [EMERGENCY STOP] 비상 정지 요청 수신! 속도 0 지령(Twist) 발행 및 작업을 즉시 취소합니다."
         )
 
         # 0. 상세 사유 갱신 및 안내
         self.state_publisher.update_detailed_reason(
-            "EMERGENCY_STOP: System Shutting Down"
+            "EMERGENCY_STOP: Soft Stopped (Zero Velocity)"
         )
 
         # 1. FSM 상태 강제 리셋 (EMERGENCY_STOP) 및 모든 작업 취소 (테이블 조회 없이 즉시 집행)
@@ -152,12 +150,9 @@ class RobotStateManager(Node):
         # 2. 속도 0 퍼블리시 (/cmd_vel)
         self._stop_robot()
 
-        # 3. 서비스 응답 생성
+        # 3. 서비스 응답 생성 (OS 셧다운 없이 소프트웨어 정지 유지)
         response.success = True
-        response.message = "Emergency stop executed. System will shutdown shortly."
-
-        # 4. 1.0초 후 시스템 종료 타이머 실행 (응답 전달을 위한 약간의 지연)
-        self.create_timer(5.0, self._execute_system_shutdown)
+        response.message = "Emergency stop executed. Motors stopped (Zero Velocity)."
 
         return response
 
@@ -166,36 +161,6 @@ class RobotStateManager(Node):
         for _ in range(5):
             self.cmd_vel_pub.publish(Twist())
 
-    def _execute_system_shutdown(self):
-        """sudo shutdown -h now 명령 실행 및 상세 실패 원인 로깅"""
-        self.get_logger().error("⚠️ [SHUTDOWN] Executing 'sudo -n shutdown -h now'...")
-        try:
-            result = subprocess.run(
-                ["sudo", "-n", "shutdown", "-h", "now"],
-                capture_output=True,
-                text=True,
-                timeout=5.0,
-            )
-            if result.returncode != 0:
-                stderr_msg = (
-                    result.stderr.strip() or result.stdout.strip() or "Unknown error"
-                )
-                self.get_logger().error(
-                    f"❌ [SHUTDOWN FAILED] returncode={result.returncode}, error: '{stderr_msg}'"
-                )
-                if "password" in stderr_msg.lower() or result.returncode == 1:
-                    self.get_logger().error(
-                        "💡 [TIP] sudo 비밀번호 권한이 필요합니다. 터틀봇 계정에 NOPASSWD 권한을 설정하세요. (/etc/sudoers.d/ros_shutdown)"
-                    )
-            else:
-                self.get_logger().info(
-                    "✅ [SHUTDOWN] System shutdown command issued successfully."
-                )
-        except Exception as e:
-            self.get_logger().error(
-                f"❌ [SHUTDOWN EXCEPTION] Failed to execute shutdown command: {e}"
-            )
-
     def _on_reset_to_standby(self, request, response):
         self.get_logger().warn(
             "⚠️ [FORCE RESET] 로봇 상태를 STANDBY로 강제 초기화합니다."
@@ -203,6 +168,7 @@ class RobotStateManager(Node):
         self.call_cancel_mission()
         self.fsm.reset(RobotState.STANDBY)
         self.current_event = None
+        self.state_publisher.update_detailed_reason("")
         self._publish_state()
         response.success = True
         response.message = "로봇 상태가 STANDBY로 강제 초기화되었습니다."

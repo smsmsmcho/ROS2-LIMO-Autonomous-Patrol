@@ -21,6 +21,7 @@ from ros2run_gui.ros_workers.handler_telemetry import TelemetryHandler
 from ros2run_gui.ros_workers.handler_visual import VisualHandler
 from ros2run_interfaces.msg import MissionStatus, RobotStatus
 from ros2run_interfaces.srv import (
+    CancelMission,
     GetWaypoints,
     SetRemoteControl,
     StartMission,
@@ -85,8 +86,9 @@ class MainROSNode(Node):
         )
         self.resume_mission_client = self.create_client(Trigger, "/gui/resume_mission")
         self.emergency_stop_client = self.create_client(Trigger, "/gui/emergency_stop")
-        self.network_disconnect_client = self.create_client(
-            Trigger, "/gui/network_disconnect"
+        self.reset_standby_client = self.create_client(Trigger, "/gui/reset_to_standby")
+        self.cancel_mission_client = self.create_client(
+            CancelMission, "/gui/cancel_mission"
         )
 
         self.camera_watchdog = self.create_timer(1.0, self.check_camera_alive)
@@ -325,22 +327,36 @@ class MainROSNode(Node):
             self.logging_handler.append_log(f"[오류] 미션 시작 명령 전달 실패: {e!s}")
 
     def handle_estop(self):
+        if self.last_robot_state == "EMERGENCY_STOP":
+            if not self.reset_standby_client.service_is_ready():
+                self.logging_handler.append_log(
+                    "[에러] 비상 정지 해제(STANDBY 복귀) 서비스가 응답하지 않습니다!"
+                )
+                return
 
-        if not self.emergency_stop_client.service_is_ready():
+            req = Trigger.Request()
+            future = self.reset_standby_client.call_async(req)
+            future.add_done_callback(self.reset_standby_callback)
+
             self.logging_handler.append_log(
-                "[에러] 비상 정지(E-STOP) 서비스가 응답하지 않습니다!"
+                "[명령] 비상 정지 해제 버튼 눌림! STANDBY 복귀 요청 중..."
             )
-            return
+        else:
+            if not self.emergency_stop_client.service_is_ready():
+                self.logging_handler.append_log(
+                    "[에러] 비상 정지(E-STOP) 서비스가 응답하지 않습니다!"
+                )
+                return
 
-        req = Trigger.Request()
-        future = self.emergency_stop_client.call_async(req)
-        future.add_done_callback(self.emergency_stop_callback)
+            req = Trigger.Request()
+            future = self.emergency_stop_client.call_async(req)
+            future.add_done_callback(self.emergency_stop_callback)
 
-        self.status_handler.update_led_color("red")
-        self.logging_handler.append_log(
-            "[긴급] 비상 정지(E-STOP) 버튼 눌림! 순찰 강제 정지!"
-        )
-        QTimer.singleShot(3000, lambda: self.status_handler.update_led_color("red"))
+            self.status_handler.update_led_color("red")
+            self.logging_handler.append_log(
+                "[긴급] 비상 정지(E-STOP) 버튼 눌림! 순찰 강제 정지!"
+            )
+            QTimer.singleShot(3000, lambda: self.status_handler.update_led_color("red"))
 
     def emergency_stop_callback(self, future):
         try:
@@ -358,38 +374,50 @@ class MainROSNode(Node):
                 f"[오류] 비상 정지 명령 전달 중 통신 에러: {e!s}"
             )
 
-    def handle_network_disconnect(self):
-
-        if not self.network_disconnect_client.service_is_ready():
-            self.logging_handler.append_log(
-                "[에러] 네트워크 차단 서비스가 응답하지 않습니다!"
-            )
-            return
-
-        req = Trigger.Request()
-        future = self.network_disconnect_client.call_async(req)
-        future.add_done_callback(self.network_disconnect_callback)
-
-        self.status_handler.update_led_color("red")
-        self.logging_handler.append_log(
-            "[긴급] 네트워크 차단 버튼 눌림! 순찰 강제 정지!"
-        )
-        QTimer.singleShot(3000, lambda: self.status_handler.update_led_color("red"))
-
-    def network_disconnect_callback(self, future):
+    def reset_standby_callback(self, future):
         try:
             response = future.result()
             if response.success:
                 self.logging_handler.append_log(
-                    "[완료] 로봇에 네트워크 차단이 요청 되었습니다."
+                    "[완료] 로봇 비상 정지가 해제되어 STANDBY 상태로 복귀했습니다."
                 )
             else:
                 self.logging_handler.append_log(
-                    f"[실패] 네트워크 차단 요청 실패: {response.message}"
+                    f"[실패] 비상 정지 해제 실패: {response.message}"
                 )
         except Exception as e:
             self.logging_handler.append_log(
-                f"[오류] 네트워크 차단 명령 전달 중 통신 에러: {e!s}"
+                f"[오류] 비상 정지 해제 명령 전달 중 통신 에러: {e!s}"
+            )
+
+    def handle_cancel_mission(self):
+        if not self.cancel_mission_client.service_is_ready():
+            self.logging_handler.append_log(
+                "[에러] 임무 취소 서비스(/gui/cancel_mission)가 응답하지 않습니다!"
+            )
+            return
+
+        req = CancelMission.Request()
+        req.mission_type = "PATROL"
+        future = self.cancel_mission_client.call_async(req)
+        future.add_done_callback(self.cancel_mission_callback)
+
+        self.logging_handler.append_log("[명령] 임무 취소 요청을 전송합니다...")
+
+    def cancel_mission_callback(self, future):
+        try:
+            response = future.result()
+            if response.success:
+                self.logging_handler.append_log(
+                    f"[완료] 임무가 성공적으로 취소되었습니다. ({response.message})"
+                )
+            else:
+                self.logging_handler.append_log(
+                    f"[실패] 임무 취소 실패: {response.message}"
+                )
+        except Exception as e:
+            self.logging_handler.append_log(
+                f"[오류] 임무 취소 명령 전달 중 통신 에러: {e!s}"
             )
 
     def spin_ros(self):
@@ -464,8 +492,15 @@ class MainROSNode(Node):
             reason_info = f" ({detailed_reason})" if detailed_reason else ""
             self.logging_handler.append_log(f"[상태 전환] {current_state}{reason_info}")
 
-            # 1. 원격 제어 모드(REMOTE_CONTROL) 진입 및 갱신
-            if current_state == "REMOTE_CONTROL":
+            # E-STOP 버튼 토글 UI 동기화
+            self.ui.set_estop_state(current_state == "EMERGENCY_STOP")
+
+            # 1. 비상 정지 상태 시 수동 조종 방향키 잠금
+            if current_state == "EMERGENCY_STOP":
+                self.ui.set_directional_buttons_enabled(False)
+
+            # 2. 원격 제어 모드(REMOTE_CONTROL) 진입 및 갱신
+            elif current_state == "REMOTE_CONTROL":
                 self._last_is_rc_override = is_rc_override
                 self.ui.btn_remote_mode.blockSignals(True)
                 self.ui.btn_remote_mode.setChecked(True)

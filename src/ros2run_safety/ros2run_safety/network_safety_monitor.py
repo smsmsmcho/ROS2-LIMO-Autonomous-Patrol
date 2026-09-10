@@ -33,7 +33,8 @@ class NetworkSafetyMonitor(Node):
         # 노드 파라미터
         self.declare_parameter("use_heartbeat_check", False)
         self.declare_parameter("target_host", "")
-        self.declare_parameter("timeout_count", 3)
+        self.declare_parameter("timeout_count", 5)
+        self.declare_parameter("recovery_count", 3)
         self.declare_parameter("check_interval_sec", 1.0)
         self.declare_parameter("heartbeat_timeout_sec", 3.0)
 
@@ -52,10 +53,13 @@ class NetworkSafetyMonitor(Node):
             self.get_parameter("heartbeat_timeout_sec").value or 3.0
         )
 
-        # 연속 실패 카운터, 상태 플래그 및 시작 초기 유예 시간
+        # 연속 실패/복구 카운터, 상태 플래그 및 시작 초기 유예 시간
         self.fail_count = 0
-        self.max_fail = int(self.get_parameter("timeout_count").value or 3)
+        self.recovery_count = 0
+        self.max_fail = int(self.get_parameter("timeout_count").value or 5)
+        self.required_recovery = int(self.get_parameter("recovery_count").value or 3)
         self._is_disconnected = False
+        self.cached_gateway_ip = None
         self.start_time = self.get_clock().now()
         self.startup_grace_period_sec = 5.0  # 부팅/초기화 시 무조건 유예 5초
 
@@ -63,20 +67,25 @@ class NetworkSafetyMonitor(Node):
         self.timer = self.create_timer(check_interval, self._on_check_network)
 
         self.get_logger().info(
-            "NetworkSafetyMonitor 모니터 노드가 시작되었습니다. (초기 유예시간 5초)"
+            f"NetworkSafetyMonitor 모니터 노드가 시작되었습니다. (단절 임계: {self.max_fail}회, 복구 임계: {self.required_recovery}회, 초기 유예: 5초)"
         )
 
     def _on_heartbeat(self, msg: Empty):
         """외부에서 /web_heartbeat 토픽이 오면 타임스탬프 갱신"""
         self.last_heartbeat_time = self.get_clock().now()
-        # 이전이 disconnected 상태였으면 복구 처리
         if self._is_disconnected:
-            self._is_disconnected = False
+            self.recovery_count += 1
+            if self.recovery_count >= self.required_recovery:
+                self._is_disconnected = False
+                self.fail_count = 0
+                self.recovery_count = 0
+                self.get_logger().info(
+                    f"네트워크 연결이 /web_heartbeat 수신으로 복구되었습니다. (연속 {self.required_recovery}회 확인)"
+                )
+                self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
+        else:
             self.fail_count = 0
-            self.get_logger().info(
-                "네트워크 연결이 /web_heartbeat 수신으로 복구되었습니다."
-            )
-            self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
+            self.recovery_count = 0
 
     def _on_check_network(self):
         # 노드 시작 후 초기 유예 시간 체크 (Wi-Fi 연결 지연 방지)
@@ -90,6 +99,7 @@ class NetworkSafetyMonitor(Node):
             if self.last_heartbeat_time is None:
                 if not in_grace_period:
                     self.fail_count += 1
+                    self.recovery_count = 0
                     self.get_logger().warn(
                         f"웹 하트비트 미수신 상태 (연속 실패 {self.fail_count}/{self.max_fail})"
                     )
@@ -99,22 +109,38 @@ class NetworkSafetyMonitor(Node):
                 ).nanoseconds / 1e9
                 if elapsed > self.heartbeat_timeout:
                     self.fail_count += 1
+                    self.recovery_count = 0
                     self.get_logger().warn(
                         f"⚠️ 하트비트 타임아웃! ({elapsed:.1f}초 동안 /web_heartbeat 무응답, 연속 실패 {self.fail_count}/{self.max_fail})"
                     )
                 else:
                     self.fail_count = 0
                     if self._is_disconnected:
-                        self._is_disconnected = False
-                        self.get_logger().info("네트워크 하트비트 정상 수신 복구")
-                        self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
+                        self.recovery_count += 1
+                        if self.recovery_count >= self.required_recovery:
+                            self._is_disconnected = False
+                            self.recovery_count = 0
+                            self.get_logger().info(
+                                f"네트워크 하트비트 정상 수신 복구 (연속 {self.required_recovery}회 확인)"
+                            )
+                            self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
+                    else:
+                        self.recovery_count = 0
         else:
             # 2) PING 기반 모니터링
             target = str(self.get_parameter("target_host").value or "")
             if not target:
-                target = get_default_gateway_ip()
+                if not self.cached_gateway_ip:
+                    self.cached_gateway_ip = get_default_gateway_ip()
+                target = self.cached_gateway_ip
 
             if not target:
+                # 게이트웨이 탐색 재시도
+                self.cached_gateway_ip = get_default_gateway_ip()
+                target = self.cached_gateway_ip
+
+            if not target:
+                self.recovery_count = 0
                 if not in_grace_period:
                     self.fail_count += 1
                     self.get_logger().warn(
@@ -123,7 +149,7 @@ class NetworkSafetyMonitor(Node):
             else:
                 try:
                     res = subprocess.run(
-                        ["ping", "-c", "1", "-W", "1", target],
+                        ["ping", "-c", "1", "-W", "2", target],
                         stdout=subprocess.PIPE,
                         stderr=subprocess.PIPE,
                         text=True,
@@ -131,12 +157,23 @@ class NetworkSafetyMonitor(Node):
                     if res.returncode == 0:
                         self.fail_count = 0
                         if self._is_disconnected:
-                            self._is_disconnected = False
+                            self.recovery_count += 1
                             self.get_logger().info(
-                                f"네트워크 핑 정상 복구 (IP: {target})"
+                                f"네트워크 핑 정상 응답 ({self.recovery_count}/{self.required_recovery}회)"
                             )
-                            self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
+                            if self.recovery_count >= self.required_recovery:
+                                self._is_disconnected = False
+                                self.recovery_count = 0
+                                self.get_logger().info(
+                                    f"네트워크 핑 정상 복구 완료 (IP: {target}, 연속 {self.required_recovery}회 성공)"
+                                )
+                                self._publish_hmi_and_led(
+                                    "NETWORK_NORMAL", "BLUE_ON", 1
+                                )
+                        else:
+                            self.recovery_count = 0
                     else:
+                        self.recovery_count = 0
                         if not in_grace_period:
                             self.fail_count += 1
                             err_detail = (
@@ -146,6 +183,7 @@ class NetworkSafetyMonitor(Node):
                                 f"핑 실패 ({target}: {err_detail}) (연속 실패 {self.fail_count}/{self.max_fail})"
                             )
                 except Exception as e:
+                    self.recovery_count = 0
                     if not in_grace_period:
                         self.fail_count += 1
                         self.get_logger().error(f"핑 전송 예외 발생: {e}")
@@ -153,10 +191,15 @@ class NetworkSafetyMonitor(Node):
         # 유예 기간 중에는 실패 카운트 리셋
         if in_grace_period:
             self.fail_count = 0
+            self.recovery_count = 0
 
         # 3) 연속 실패 시 CONNECTION_LOST 이벤트 발급 (1회만 발급)
         if self.fail_count >= self.max_fail and not self._is_disconnected:
             self._is_disconnected = True
+            self.recovery_count = 0
+            self.cached_gateway_ip = (
+                None  # 단절 시 캐시 무효화하여 재접속 시 게이트웨이 재탐색
+            )
             self.get_logger().warn(
                 f"🚨 네트워크 연결 유실 감지! (연속 {self.fail_count}회 실패) -> DispatchEvent(CONNECTION_LOST) 발급"
             )
