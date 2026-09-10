@@ -180,7 +180,9 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       transform_tolerance: 0.5
-      robot_radius: 0.2
+      # [수정] 원형 반경(robot_radius: 0.2) 대신 로컬 코스트맵과 동일한 직사각형 풋프린트 사용 (전역/지역 형상 불일치 방지)
+      footprint: "[[-0.16, -0.11], [-0.16, 0.11], [0.16, 0.11], [0.16, -0.11]]"
+      footprint_padding: 0.02
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -188,17 +190,18 @@ global_costmap:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
         observation_sources: scan
-        max_obstacle_height: 0.1
-        min_obstacle_height: -0.5
+        # [수정] LIMO 라이다 높이(약 15~20cm) 포인트 필터링 차단 및 바닥 반사 노이즈 방지
+        max_obstacle_height: 2.0
+        min_obstacle_height: -0.1
         combination_method: 1
         scan:
           topic: /scan
           obstacle_max_range: 3.0
-          obstacle_min_range: 0.0
+          obstacle_min_range: 0.05
           raytrace_max_range: 4.0
-          raytrace_min_range: 0.0
-          max_obstacle_height: 0.1
-          min_obstacle_height: -0.5
+          raytrace_min_range: 0.05
+          max_obstacle_height: 2.0
+          min_obstacle_height: -0.1
           clearing: True
           marking: True
           data_type: "LaserScan"
@@ -208,13 +211,15 @@ global_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        inflation_radius: 0.05
+        # [수정] 기존 0.05m는 로봇 폭(반경 0.11m)보다 작아 회피 경로가 생기지 않으므로 안전 반경 확보를 위해 0.3m로 확대
+        inflation_radius: 0.3
       always_send_full_costmap: True
 
 local_costmap:
   local_costmap:
     ros__parameters:
-      update_frequency: 2.0
+      # [수정] 2.0Hz -> 5.0Hz: Jetson Orin 연산 여유 활용 및 장애물 동적 반응성 향상 (TensorRT 비전 부하 감안한 최적치)
+      update_frequency: 5.0
       publish_frequency: 2.0
       global_frame: odom
       robot_base_frame: base_link
@@ -229,22 +234,26 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        inflation_radius: 0.13
+        # [수정] 차체 크기 감안하여 0.13m -> 0.25m로 확장해 모서리 충돌 방지 여유 확보
+        inflation_radius: 0.25
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
         observation_sources: scan
-        max_obstacle_height: 0.1
-        min_obstacle_height: -0.5
+        # [수정] 상단 라이다 데이터 누락 방지
+        max_obstacle_height: 2.0
+        min_obstacle_height: -0.1
         combination_method: 1
         scan:
           topic: /scan
-          obstacle_max_range: 1.0
-          obstacle_min_range: 0.0
-          raytrace_max_range: 1.5
-          raytrace_min_range: 0.0
-          max_obstacle_height: 0.1
-          min_obstacle_height: -0.5
+          # [수정] 1.0m -> 2.5m: RPP 주시 거리(0.9m) + 충돌 제동 시간(1.0s) 여유 확보
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.05
+          # [수정] 1.5m -> 3.0m: 3x3 로컬 맵 전역의 장애물 클리어링 지원
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.05
+          max_obstacle_height: 2.0
+          min_obstacle_height: -0.1
           clearing: True
           marking: True
           data_type: "LaserScan"
@@ -254,7 +263,8 @@ behavior_server:
   ros__parameters:
     costmap_topic: local_costmap/costmap_raw
     footprint_topic: local_costmap/published_footprint
-    cycle_frequency: 1.0
+    # [수정] 1.0Hz -> 10.0Hz: 회복 동작(Spin, BackUp) 시 1초 딜레이 끊김 현상 해결 (Nav2 표준값)
+    cycle_frequency: 10.0
     behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
     spin:
       plugin: "nav2_behaviors/Spin"
@@ -287,11 +297,13 @@ smoother_server:
 velocity_smoother:
   ros__parameters:
     use_sim_time: false
-    smoothing_frequency: 5.0
+    # [수정] 5.0Hz -> 20.0Hz: controller_server 주기(20Hz)와 일치시켜 주행 모터 뚝뚝 끊김 방지
+    smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.26, 0.0, 1.0]
-    min_velocity: [-0.26, 0.0, -1.0]
+    # [수정] 0.26m/s 제한을 해제하여 RPP의 desired_linear_vel(0.5m/s)을 온전히 반영
+    max_velocity: [0.5, 0.0, 1.0]
+    min_velocity: [-0.5, 0.0, -1.0]
     max_accel: [2.5, 0.0, 3.2]
     max_decel: [-2.5, 0.0, -3.2]
     odom_topic: "odometry/filtered"
