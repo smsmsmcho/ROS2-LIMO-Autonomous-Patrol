@@ -52,6 +52,8 @@ class RobotStateManager(Node):
         self.current_event = None
         self._battery_low_triggered = False
         self._amcl_auto_initialized = False
+        self.remote_entry_previous_state = None
+        self.remote_entry_event = None
 
         self._set_clients()
         self._set_publisher()
@@ -387,12 +389,13 @@ class RobotStateManager(Node):
         if event == Event.BATTERY_LOW:
             self._battery_low_triggered = True
 
-        # 원격 제어 진입 시 진입 전 상태 기록 (ADMIN_REMOTE 또는 RC_REMOTE)
+        # 원격 제어 진입 시 진입 전 상태 및 이벤트 기록 (ADMIN_REMOTE 또는 RC_REMOTE)
         if (
             event in [Event.ADMIN_REMOTE, Event.RC_REMOTE]
             and self.fsm.state != RobotState.REMOTE_CONTROL
         ):
             self.remote_entry_previous_state = self.fsm.state
+            self.remote_entry_event = event
             self.get_logger().info(
                 f"원격 제어 진입 전 상태 기록: {self.remote_entry_previous_state.name} (이벤트: {event.name})"
             )
@@ -405,6 +408,7 @@ class RobotStateManager(Node):
             entry_prev = getattr(
                 self, "remote_entry_previous_state", RobotState.STANDBY
             )
+            self.remote_entry_event = None
             target_state = self._determine_post_remote_state(entry_prev)
             self.get_logger().info(
                 f"원격 제어 종료({event.name}): 진입전 상태={entry_prev.name} -> 전환 상태={target_state.name}"
@@ -418,7 +422,9 @@ class RobotStateManager(Node):
 
         # 통신 유실(CONNECTION_LOST) 발생 시 상태별 처리
         # - MISSION 상태: 오프라인 자율 주행 지속 (전이 없이 속행)
-        # - REMOTE_CONTROL 상태: 안전을 위해 FSM 전이(EMERGENCY_STOP) 진행
+        # - REMOTE_CONTROL 상태:
+        #   * 물리 RC 조종기(RC_REMOTE) 개입 중: 2.4GHz RF 무선 제어이므로 비상 정지 없이 조종 지속
+        #   * 관제 GUI(ADMIN_REMOTE) 제어 중: 안전을 위해 FSM 전이(EMERGENCY_STOP) 진행
         # - 기타 상태: 현재 상태 유지
         if event == Event.CONNECTION_LOST:
             if self.fsm.state == RobotState.MISSION:
@@ -426,7 +432,13 @@ class RobotStateManager(Node):
                     "⚠️ 네트워크 연결 유실 감지: 자율 주행 모드이므로 현재 미션을 중단 없이 그대로 속행합니다."
                 )
                 return
-            elif self.fsm.state != RobotState.REMOTE_CONTROL:
+            elif self.fsm.state == RobotState.REMOTE_CONTROL:
+                if getattr(self, "remote_entry_event", None) == Event.RC_REMOTE:
+                    self.get_logger().warn(
+                        "⚠️ 네트워크 연결 유실 감지: 물리 RC 조종기(2.4GHz RF) 제어 중이므로 비상 정지 없이 원격 조종을 유지합니다."
+                    )
+                    return
+            else:
                 self.get_logger().warn(
                     f"⚠️ 네트워크 연결 유실 감지: 현재 상태({self.fsm.state.name})를 유지합니다."
                 )
