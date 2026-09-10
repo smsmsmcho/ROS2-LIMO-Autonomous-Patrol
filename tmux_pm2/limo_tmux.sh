@@ -8,14 +8,22 @@ WEGO_WS="${HOME}/wego_ws/install/setup.bash"
 # tmux 창에서 ROS 명령어를 실행하기 위한 헬퍼 함수
 ros_shell() {
   local cmd="$1"
-  printf '/bin/bash -lc %q' "source ${ROS_SETUP} && source ${WEGO_WS} && ${cmd}"
+  # [추가됨] CycloneDDS 네트워크 설정을 위한 환경 변수
+  local cyclone_envs="export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp && export CYCLONEDDS_URI=file:///home/wego/.cyclone_settings.xml"
+  
+  # 기존 source 명령어들 뒤에 cyclone_envs를 함께 실행하도록 묶어줍니다.
+  printf '/bin/bash -lc %q' "source ${ROS_SETUP} && source ${WEGO_WS} && ${cyclone_envs} && ${cmd}"
 }
 
 create_session() {
-  tmux new-session -d -s "${SESSION_NAME}" -n bringup \
-    "$(ros_shell 'exec ros2 launch limo_base limo_base.launch.py')"
+  tmux new-session -d -s "${SESSION_NAME}" -n bringup "bash"
   
   tmux set-option -t "${SESSION_NAME}" remain-on-exit on
+
+  #tmux new-session -d -s "${SESSION_NAME}" -n bringup \
+  #  "$(ros_shell 'exec ros2 launch limo_base limo_base.launch.py')"
+  
+  #tmux set-option -t "${SESSION_NAME}" remain-on-exit on
 
   # ==========================================================
   # [미구현 노드 주석 처리] 
