@@ -12,7 +12,7 @@ AUDIO_MAP = {
 }
 
 # 저장 경로 지정
-SAVE_DIR = os.path.expanduser("~/ros_main_project_01/src/ros2run_hmi/sounds")
+SAVE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "sounds"))
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 print("🔊 음성 파일 사전 생성 시작...")

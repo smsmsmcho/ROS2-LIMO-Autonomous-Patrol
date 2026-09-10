@@ -134,8 +134,7 @@ class SoundPlayer(Node):
 
         # 사전 정의 텍스트 매핑 (파일명)
         AUDIO_TEXT_MAP = {
-            "경고! 네트워크 연결이 유실되었습니다. 시작점으로 복귀합니다.": "network_lost.mp3",
-            "경고! 네트워크 연결이 유실되었습니다. 자율 임무를 계속 수행합니다.": "network_lost.mp3",
+            "네트워크 연결이 유실되었습니다.": "network_lost.mp3",
             "시작 지점으로 복귀합니다.": "return_start.mp3",
             "순찰이 취소되었습니다.": "patrol_cancel.mp3",
         }
