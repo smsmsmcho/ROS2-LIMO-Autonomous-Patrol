@@ -21,6 +21,7 @@ from ros2run_gui.ros_workers.handler_telemetry import TelemetryHandler
 from ros2run_gui.ros_workers.handler_visual import VisualHandler
 from ros2run_interfaces.msg import MissionStatus, RobotStatus
 from ros2run_interfaces.srv import (
+    CancelMission,
     GetWaypoints,
     SetRemoteControl,
     StartMission,
@@ -86,8 +87,8 @@ class MainROSNode(Node):
         self.resume_mission_client = self.create_client(Trigger, "/gui/resume_mission")
         self.emergency_stop_client = self.create_client(Trigger, "/gui/emergency_stop")
         self.reset_standby_client = self.create_client(Trigger, "/gui/reset_to_standby")
-        self.network_disconnect_client = self.create_client(
-            Trigger, "/gui/network_disconnect"
+        self.cancel_mission_client = self.create_client(
+            CancelMission, "/gui/cancel_mission"
         )
 
         self.camera_watchdog = self.create_timer(1.0, self.check_camera_alive)
@@ -389,38 +390,34 @@ class MainROSNode(Node):
                 f"[오류] 비상 정지 해제 명령 전달 중 통신 에러: {e!s}"
             )
 
-    def handle_network_disconnect(self):
-
-        if not self.network_disconnect_client.service_is_ready():
+    def handle_cancel_mission(self):
+        if not self.cancel_mission_client.service_is_ready():
             self.logging_handler.append_log(
-                "[에러] 네트워크 차단 서비스가 응답하지 않습니다!"
+                "[에러] 임무 취소 서비스(/gui/cancel_mission)가 응답하지 않습니다!"
             )
             return
 
-        req = Trigger.Request()
-        future = self.network_disconnect_client.call_async(req)
-        future.add_done_callback(self.network_disconnect_callback)
+        req = CancelMission.Request()
+        req.mission_type = "PATROL"
+        future = self.cancel_mission_client.call_async(req)
+        future.add_done_callback(self.cancel_mission_callback)
 
-        self.status_handler.update_led_color("red")
-        self.logging_handler.append_log(
-            "[긴급] 네트워크 차단 버튼 눌림! 순찰 강제 정지!"
-        )
-        QTimer.singleShot(3000, lambda: self.status_handler.update_led_color("red"))
+        self.logging_handler.append_log("[명령] 임무 취소 요청을 전송합니다...")
 
-    def network_disconnect_callback(self, future):
+    def cancel_mission_callback(self, future):
         try:
             response = future.result()
             if response.success:
                 self.logging_handler.append_log(
-                    "[완료] 로봇에 네트워크 차단이 요청 되었습니다."
+                    f"[완료] 임무가 성공적으로 취소되었습니다. ({response.message})"
                 )
             else:
                 self.logging_handler.append_log(
-                    f"[실패] 네트워크 차단 요청 실패: {response.message}"
+                    f"[실패] 임무 취소 실패: {response.message}"
                 )
         except Exception as e:
             self.logging_handler.append_log(
-                f"[오류] 네트워크 차단 명령 전달 중 통신 에러: {e!s}"
+                f"[오류] 임무 취소 명령 전달 중 통신 에러: {e!s}"
             )
 
     def spin_ros(self):
