@@ -1,182 +1,230 @@
 frame_id: map
 initial_pose:
-  x: -1.8036
-  y: 10.9605
-  yaw: -1.4959
+  x: -2.709
+  y: 10.789
+  yaw: -1.583
 
 waypoints:
-  - name: home
-    x: -1.8036
-    y: 10.9605
-    yaw: -1.4959
+  - name: "Class 1"
+    x: -2.618
+    y: 10.959
+    yaw: -1.537
 
-  - name: in
-    x: -1.3230
-    y: 9.2152
-    yaw: 0.6959
+  - name: "Class 2"
+    x: -2.412
+    y: 8.124
+    yaw: -1.553
 
-  - name: section_1
-    x: -0.5040
-    y: 9.9334
-    yaw: 0.9976
+  - name: "Class 3 (Front of door)"
+    x: -2.451
+    y: 4.878
+    yaw: -1.530
 
-  - name: section_2
-    x: -0.8852
-    y: 11.4427
-    yaw: 0.7450
+  - name: "Corridor 1 (Left end)"
+    x: -0.043
+    y: 3.385
+    yaw: -1.558
 
-  - name: section_3
-    x: 0.8392
-    y: 11.8830
-    yaw: -0.6953
+  - name: "Corridor 2"
+    x: 6.571
+    y: 0.929
+    yaw: 0.016
 
-  - name: section_4
-    x: 0.8504
-    y: 13.2994
-    yaw: 0.7453
+  - name: "Corridor 3"
+    x: 12.313
+    y: 1.150
+    yaw: 0.041
 
-  - name: section_5
-    x: -1.5480
-    y: 13.0741
-    yaw: -0.9997
+  - name: "Corridor 4"
+    x: 0.223
+    y: 0.953
+    yaw: -3.079
 
-  - name: section_6
-    x: -2.1934
-    y: 13.5156
-    yaw: -0.9978
+  - name: "Corridor 5 (In front of lounge)"
+    x: -18.444
+    y: 0.373
+    yaw: -3.112
 
-  - name: out
-    x: -1.7830
-    y: 11.1241
-    yaw: -0.7611
+  - name: "Corridor 6 (In front of freight elevator)"
+    x: -46.993
+    y: -0.220
+    yaw: 3.127
 
-  - name: class_corridor_A
-    x: -1.8852
-    y: 7.8564
-    yaw: -0.7452
+  - name: "Corridor 7 (Right corridor end)"
+    x: -60.726
+    y: -0.014
+    yaw: -3.140
 
-  - name: class_corridor_B
-    x: 0.5854
-    y: 3.2745
-    yaw: -0.7134
+  - name: "Corridor 8 (In front of platform)"
+    x: -33.030
+    y: 0.177
+    yaw: -1.551
 
-  - name: corridor_A
-    x: 12.9141
-    y: 1.2802
-    yaw: -0.0155
+  - name: "Elevator 1 (Right close fit 1)"
+    x: -34.133
+    y: -3.250
+    yaw: -1.536
 
-  - name: corridor_B
-    x: -60.9266
-    y: -0.0594
-    yaw: -0.9996
+  - name: "Elevator 2 (Right close fit 2)"
+    x: -34.372
+    y: -6.861
+    yaw: -1.557
 
-  - name: EV_A
-    x: -32.3897
-    y: -1.7117
-    yaw: -0.7211
+  - name: "Elevator 3 (Opposite side)"
+    x: -32.910
+    y: -9.247
+    yaw: 1.547
 
-  - name: EV_B
-    x: -32.3689
-    y: -9.0497
-    yaw: -0.7162
+  - name: "Elevator 4"
+    x: -30.606
+    y: 0.104
+    yaw: 0.029
 
-  - name: corridor_C
-    x: -60.9266
-    y: -10.6742
-    yaw: -0.9996
+  - name: "Lounge 1 (Lounge entrance)"
+    x: -18.497
+    y: 0.444
+    yaw: -1.572
 
-  - name: corridor_D
-    x: -12.4949
-    y: -10.6742
-    yaw: 0.0320
+  - name: "Lounge 2"
+    x: -18.322
+    y: -8.231
+    yaw: -3.128
 
-  - name: break_room_A
-    x: -18.0607
-    y: -8.9020
-    yaw: 0.6771
+  - name: "Lounge 3"
+    x: -18.493
+    y: -2.351
+    yaw: -3.134
 
-  - name: break_room_B
-    x: -17.8387
-    y: -2.0629
-    yaw: 0.7180
+  - name: "Codelab 1 (Entrance)"
+    x: -9.878
+    y: 0.602
+    yaw: -1.539
 
-  - name: codelab_A
-    x: -7.4753
-    y: -2.0516
-    yaw: 0.0090
+  - name: "Codelab 2 (Information desk)"
+    x: -9.024
+    y: -4.899
+    yaw: 1.566
 
-  - name: codelab_B
-    x: -1.4683
-    y: -2.1029
-    yaw: -0.0206
+  - name: "Codelab 3"
+    x: -7.018
+    y: -1.803
+    yaw: 0.019
 
-  - name: codelab_C
-    x: -3.7937
-    y: -3.8918
-    yaw: 0.6371
+  - name: "Return 1 (Classroom entrance)"
+    x: -4.364
+    y: -3.283
+    yaw: 1.544
+
+  - name: "Return 2 (Classroom)"
+    x: -10.000
+    y: -1.317
+    yaw: 1.544
+
+  - name: "Return 3 (Classroom)"
+    x: 0.059
+    y: 1.301
+    yaw: 1.564
+
+  - name: "Home"
+    x: -2.333
+    y: 3.895
+    yaw: 1.577
 
 trajectories:
-  # 1. 강의실 순찰 코스
-  - name: "class"
+  - name: "ALL"
     waypoints:
-      - in
-      - section_1
-      - section_2
-      - section_3
-      - section_4
-      - section_5
-      - section_6
-      - home
+      [
+        "Class 1",
+        "Class 2",
+        "Class 3 (Front of door)",
+        "Corridor 1 (Left end)",
+        "Corridor 2",
+        "Corridor 3",
+        "Corridor 4",
+        "Corridor 5 (In front of lounge)",
+        "Corridor 6 (In front of freight elevator)",
+        "Corridor 7 (Right corridor end)",
+        "Corridor 8 (In front of platform)",
+        "Elevator 1 (Right close fit 1)",
+        "Elevator 2 (Right close fit 2)",
+        "Elevator 3 (Opposite side)",
+        "Elevator 4",
+        "Lounge 1 (Lounge entrance)",
+        "Lounge 2",
+        "Lounge 3",
+        "Codelab 1 (Entrance)",
+        "Codelab 2 (Information desk)",
+        "Codelab 3",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
 
-  # 2. 복도 및 휴게실 순찰 코스
-  - name: "corridor"
+  - name: "Corridor"
     waypoints:
-      - class_corridor_A
-      - class_corridor_B
-      - corridor_A
-      - corridor_B
-      - EV_A
-      - EV_B
-      - corridor_C
-      - corridor_D
-      - break_room_A
-      - break_room_B
-      - home
+      [
+        "Class 1",
+        "Class 2",
+        "Class 3 (Front of door)",
+        "Corridor 1 (Left end)",
+        "Corridor 2",
+        "Corridor 3",
+        "Corridor 4",
+        "Corridor 5 (In front of lounge)",
+        "Corridor 6 (In front of freight elevator)",
+        "Corridor 7 (Right corridor end)",
+        "Corridor 8 (In front of platform)",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
 
-  # 3. 코드랩 순찰 코스
-  - name: "codelab"
+  - name: "Elevator"
     waypoints:
-      - class_corridor_A
-      - class_corridor_B
-      - codelab_A
-      - codelab_B
-      - codelab_C
-      - home
+      [
+        "Class 1",
+        "Class 2",
+        "Class 3 (Front of door)",
+        "Elevator 1 (Right close fit 1)",
+        "Elevator 2 (Right close fit 2)",
+        "Elevator 3 (Opposite side)",
+        "Elevator 4",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
 
-  # 4. 전체 통합 순찰 코스
-  - name: "full"
+  - name: "Lounge"
     waypoints:
-      - in
-      - section_1
-      - section_2
-      - section_3
-      - section_4
-      - section_5
-      - section_6
-      - home
-      - class_corridor_A
-      - class_corridor_B
-      - corridor_A
-      - corridor_B
-      - EV_A
-      - EV_B
-      - corridor_C
-      - corridor_D
-      - break_room_A
-      - break_room_B
-      - class_corridor_A
-      - class_corridor_B
-      - codelab_A
-      - codelab_B
-      - codelab_C
-      - home
+      [
+        "Class 1",
+        "Class 2",
+        "Class 3 (Front of door)",
+        "Elevator 1 (Right close fit 1)",
+        "Lounge 1 (Lounge entrance)",
+        "Lounge 2",
+        "Lounge 3",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
+  - name: "Codelab"
+    waypoints:
+      [
+        "Class 1",
+        "Class 2",
+        "Class 3 (Front of door)",
+        "Elevator 1 (Right close fit 1)",
+        "Codelab 1 (Entrance)",
+        "Codelab 2 (Information desk)",
+        "Codelab 3",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
