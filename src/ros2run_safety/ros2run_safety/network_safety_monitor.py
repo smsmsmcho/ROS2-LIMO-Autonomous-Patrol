@@ -1,9 +1,11 @@
 import socket
 import struct
 import subprocess
+
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import Empty, String, Int32
+from std_msgs.msg import Empty, Int32, String
+
 from ros2run_interfaces.srv import DispatchEvent
 
 
@@ -13,7 +15,11 @@ def get_default_gateway_ip() -> str | None:
         with open("/proc/net/route", "r") as fh:
             for line in fh:
                 fields = line.strip().split()
-                if len(fields) >= 4 and fields[1] == "00000000" and int(fields[3], 16) & 2:
+                if (
+                    len(fields) >= 4
+                    and fields[1] == "00000000"
+                    and int(fields[3], 16) & 2
+                ):
                     return socket.inet_ntoa(struct.pack("<L", int(fields[2], 16)))
     except Exception:
         pass
@@ -42,7 +48,9 @@ class NetworkSafetyMonitor(Node):
         # 하트비트 타임스탬프 및 수신자
         self.last_heartbeat_time = None
         self.create_subscription(Empty, "/web_heartbeat", self._on_heartbeat, 10)
-        self.heartbeat_timeout = float(self.get_parameter("heartbeat_timeout_sec").value or 3.0)
+        self.heartbeat_timeout = float(
+            self.get_parameter("heartbeat_timeout_sec").value or 3.0
+        )
 
         # 연속 실패 카운터, 상태 플래그 및 시작 초기 유예 시간
         self.fail_count = 0
@@ -54,7 +62,9 @@ class NetworkSafetyMonitor(Node):
         check_interval = float(self.get_parameter("check_interval_sec").value or 1.0)
         self.timer = self.create_timer(check_interval, self._on_check_network)
 
-        self.get_logger().info("NetworkSafetyMonitor 모니터 노드가 시작되었습니다. (초기 유예시간 5초)")
+        self.get_logger().info(
+            "NetworkSafetyMonitor 모니터 노드가 시작되었습니다. (초기 유예시간 5초)"
+        )
 
     def _on_heartbeat(self, msg: Empty):
         """외부에서 /web_heartbeat 토픽이 오면 타임스탬프 갱신"""
@@ -63,7 +73,9 @@ class NetworkSafetyMonitor(Node):
         if self._is_disconnected:
             self._is_disconnected = False
             self.fail_count = 0
-            self.get_logger().info("네트워크 연결이 /web_heartbeat 수신으로 복구되었습니다.")
+            self.get_logger().info(
+                "네트워크 연결이 /web_heartbeat 수신으로 복구되었습니다."
+            )
             self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
 
     def _on_check_network(self):
@@ -78,9 +90,13 @@ class NetworkSafetyMonitor(Node):
             if self.last_heartbeat_time is None:
                 if not in_grace_period:
                     self.fail_count += 1
-                    self.get_logger().warn(f"웹 하트비트 미수신 상태 (연속 실패 {self.fail_count}/{self.max_fail})")
+                    self.get_logger().warn(
+                        f"웹 하트비트 미수신 상태 (연속 실패 {self.fail_count}/{self.max_fail})"
+                    )
             else:
-                elapsed = (self.get_clock().now() - self.last_heartbeat_time).nanoseconds / 1e9
+                elapsed = (
+                    self.get_clock().now() - self.last_heartbeat_time
+                ).nanoseconds / 1e9
                 if elapsed > self.heartbeat_timeout:
                     self.fail_count += 1
                     self.get_logger().warn(
@@ -101,11 +117,13 @@ class NetworkSafetyMonitor(Node):
             if not target:
                 if not in_grace_period:
                     self.fail_count += 1
-                    self.get_logger().warn(f"네트워크 게이트웨이 탐지 불가 (연속 실패 {self.fail_count}/{self.max_fail})")
+                    self.get_logger().warn(
+                        f"네트워크 게이트웨이 탐지 불가 (연속 실패 {self.fail_count}/{self.max_fail})"
+                    )
             else:
                 try:
                     res = subprocess.run(
-                        ["ping", "-c", "2", "-W", "2", target],
+                        ["ping", "-c", "1", "-W", "1", target],
                         stdout=subprocess.PIPE,
                         stderr=subprocess.PIPE,
                         text=True,
@@ -114,13 +132,19 @@ class NetworkSafetyMonitor(Node):
                         self.fail_count = 0
                         if self._is_disconnected:
                             self._is_disconnected = False
-                            self.get_logger().info(f"네트워크 핑 정상 복구 (IP: {target})")
+                            self.get_logger().info(
+                                f"네트워크 핑 정상 복구 (IP: {target})"
+                            )
                             self._publish_hmi_and_led("NETWORK_NORMAL", "BLUE_ON", 1)
                     else:
                         if not in_grace_period:
                             self.fail_count += 1
-                            err_detail = res.stderr.strip() if res.stderr else "응답 없음"
-                            self.get_logger().warn(f"핑 실패 ({target}: {err_detail}) (연속 실패 {self.fail_count}/{self.max_fail})")
+                            err_detail = (
+                                res.stderr.strip() if res.stderr else "응답 없음"
+                            )
+                            self.get_logger().warn(
+                                f"핑 실패 ({target}: {err_detail}) (연속 실패 {self.fail_count}/{self.max_fail})"
+                            )
                 except Exception as e:
                     if not in_grace_period:
                         self.fail_count += 1
