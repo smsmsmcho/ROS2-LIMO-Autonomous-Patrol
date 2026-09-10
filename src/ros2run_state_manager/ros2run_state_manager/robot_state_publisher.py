@@ -93,8 +93,8 @@ class RobotStatePublisher:
         if current_mode == self._last_control_mode:
             return
 
-        # 1 -> 2 : 조종기 스위치 ON (하드웨어 조종기 강제 개입)
-        if current_mode == 2 and self._last_control_mode != 2:
+        # 1 -> 3 : 조종기 스위치 ON (하드웨어 조종기 강제 개입)
+        if current_mode == 3 and self._last_control_mode != 3:
             self.node.get_logger().warn(
                 "🎮 [RC_REMOTE] LIMO 하드웨어 조종기 스위치 ON 감지 -> 전역 원격 제어 모드로 강제 전이"
             )
@@ -102,8 +102,8 @@ class RobotStatePublisher:
             if hasattr(self.node, "_receive_event"):
                 self.node._receive_event(Event.RC_REMOTE)
 
-        # 2 -> 1 : 조종기 스위치 OFF (하드웨어 조종기 해제 및 복귀)
-        elif current_mode != 2 and self._last_control_mode == 2:
+        # 3 -> 1 : 조종기 스위치 OFF (하드웨어 조종기 해제 및 복귀)
+        elif current_mode != 3 and self._last_control_mode == 3:
             self.node.get_logger().info(
                 "🎮 [RC_REMOTE_FINISHED] LIMO 하드웨어 조종기 스위치 OFF 감지 -> 이전 작업 복귀"
             )
