@@ -44,6 +44,7 @@ class RobotStatePublisher:
         self.battery_percentage: float = 100.0
         self.battery_voltage: float = 0.0
         self._battery_window = deque(maxlen=20)
+        self._voltage_window = deque(maxlen=20)
 
         # ----------------------------------------------------------------------
         # 1. 퍼블리셔 설정 (/robot_status)
@@ -121,13 +122,21 @@ class RobotStatePublisher:
         self._battery_window.append(raw_percentage)
         sma_percentage = sum(self._battery_window) / len(self._battery_window)
 
+        # 전압(V) 이동 평균(SMA, 윈도우 20개) 필터링으로 순간 부하 Sag 스파이크 제거
+        if voltage > 0.0:
+            self._voltage_window.append(voltage)
+            sma_voltage = sum(self._voltage_window) / len(self._voltage_window)
+        else:
+            sma_voltage = 0.0
+
         # 정수 단위 반올림(round) 가공으로 깔끔한 0~100% 정수 퍼센티지 완성
         rounded_percentage = float(round(sma_percentage))
         self.battery_percentage = rounded_percentage
+        self.battery_voltage = round(sma_voltage, 2)
 
-        # RobotStateManager 노드의 배터리 저전량 감지 메커니즘 호출 (정제된 정수 수치 및 전압 전달)
+        # RobotStateManager 노드의 배터리 저전량 감지 메커니즘 호출 (필터링된 퍼센트 및 전압 전달)
         if hasattr(self.node, "_on_battery_state"):
-            self.node._on_battery_state(rounded_percentage, voltage=voltage)
+            self.node._on_battery_state(rounded_percentage, voltage=sma_voltage)
 
     def update_detailed_reason(self, reason: str) -> None:
         self.detailed_reason = reason

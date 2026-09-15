@@ -38,9 +38,9 @@ class RobotStateManager(Node):
         if not self.has_parameter("use_sim_time"):
             self.declare_parameter("use_sim_time", False)
         if not self.has_parameter("low_battery_threshold"):
-            self.declare_parameter("low_battery_threshold", 35.0)
+            self.declare_parameter("low_battery_threshold", 25.0)
         if not self.has_parameter("low_battery_voltage_threshold"):
-            self.declare_parameter("low_battery_voltage_threshold", 10.6)
+            self.declare_parameter("low_battery_voltage_threshold", 10.4)
 
         # FSM
         self.fsm = RobotStateMachine()
