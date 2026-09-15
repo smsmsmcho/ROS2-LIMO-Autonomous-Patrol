@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (
     QMainWindow,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -168,38 +169,41 @@ class MainWindow(QMainWindow):
         self.left_container = QWidget()
         left_layout = QVBoxLayout(self.left_container)
         left_layout.setContentsMargins(0, 0, 0, 0)  # 컨테이너 여백 제거
+        left_layout.setSpacing(6)
 
         # ==========================================
-        # [상단] Visual 그룹박스 (카메라 전용)
+        # [상단] Visual 그룹박스 (카메라 전용 - 영역 최대화)
         # ==========================================
         self.gb_visual = QGroupBox("Detection Camera")
+        self.gb_visual.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         visual_layout = QVBoxLayout(self.gb_visual)
+        visual_layout.setContentsMargins(6, 6, 6, 6)
+        visual_layout.setSpacing(6)
 
         self.lbl_camera = QLabel("실시간 감시 스트리밍")
         self.lbl_camera.setStyleSheet(
             "background-color: #1e1e1e; color: white; font-size: 20px; font-weight: bold;"
         )
         self.lbl_camera.setAlignment(Qt.AlignCenter)
+        self.lbl_camera.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.lbl_camera.setMinimumSize(320, 240)
 
-        # 카메라 최소 크기 유지
-        self.lbl_camera.setMinimumSize(640, 360)
-
-        visual_layout.addWidget(self.lbl_camera)
+        visual_layout.addWidget(self.lbl_camera, stretch=1)
 
         # 현재 위치 웨이포인트 기록 버튼 (터치 친화적 대형 버튼)
         self.btn_record_waypoint = QPushButton(
             "📍 현재 위치 경유점 기록 (Inspection WP)"
         )
-        self.btn_record_waypoint.setMinimumHeight(55)
+        self.btn_record_waypoint.setMinimumHeight(44)
         self.btn_record_waypoint.setCursor(Qt.PointingHandCursor)
         self.btn_record_waypoint.setStyleSheet("""
             QPushButton {
                 background-color: #1976D2;
                 color: white;
-                font-size: 16px;
+                font-size: 15px;
                 font-weight: bold;
-                border-radius: 8px;
-                padding: 10px;
+                border-radius: 6px;
+                padding: 8px;
                 border: 2px solid #1565C0;
             }
             QPushButton:hover {
@@ -209,33 +213,44 @@ class MainWindow(QMainWindow):
                 background-color: #0D47A1;
             }
         """)
-        visual_layout.addWidget(self.btn_record_waypoint)
+        visual_layout.addWidget(self.btn_record_waypoint, stretch=0)
 
         # ==========================================
-        # [하단] Teleop 그룹박스 (원격 조종)
+        # [하단] Teleop 그룹박스 (원격 조종 - 컴팩트 배치)
         # ==========================================
         self.gb_teleop = QGroupBox("원격 조종 및 주행 (Teleop)")
+        self.gb_teleop.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         teleop_layout = QVBoxLayout(self.gb_teleop)
+        teleop_layout.setContentsMargins(8, 6, 8, 6)
+        teleop_layout.setSpacing(4)
 
         # 1. 원격 조정 모드 버튼
         self.btn_remote_mode = QPushButton("원격 조종 모드 on/off")
         self.btn_remote_mode.setCheckable(True)  # ON/OFF 상태를 가질 수 있게 설정
-        self.btn_remote_mode.setMinimumHeight(38)
+        self.btn_remote_mode.setMinimumHeight(34)
         self.btn_remote_mode.setStyleSheet("""
-            QPushButton:checked { background-color: #4CAF50; color: white; font-weight: bold; }
+            QPushButton {
+                font-size: 14px;
+                font-weight: bold;
+            }
+            QPushButton:checked {
+                background-color: #4CAF50;
+                color: white;
+            }
         """)
         teleop_layout.addWidget(self.btn_remote_mode)
 
         grid_pad = QGridLayout()
+        grid_pad.setSpacing(4)
 
         self.btn_up = QPushButton("▲ 앞")
         self.btn_down = QPushButton("▼ 뒤")
         self.btn_left = QPushButton("◀ 좌")
         self.btn_right = QPushButton("▶ 우")
 
-        # 버튼들 크기 통일 (터치 및 공간 절약 고려: 70 x 48)
+        # 버튼들 크기 통일 (터치 및 공간 절약: 70 x 40)
         for btn in [self.btn_up, self.btn_down, self.btn_left, self.btn_right]:
-            btn.setMinimumSize(70, 48)
+            btn.setMinimumSize(70, 40)
             btn.setCursor(Qt.PointingHandCursor)
 
         # 그리드 좌표에 버튼 배치 (행, 열)
@@ -244,7 +259,7 @@ class MainWindow(QMainWindow):
         grid_pad.addWidget(self.btn_right, 1, 2)
         grid_pad.addWidget(self.btn_down, 2, 1)
 
-        # 십자키를 가운데로 예쁘게 정렬하기 위해 좌우에 빈 공간(Spacer) 추가
+        # 십자키를 가운데로 정렬하기 위해 좌우에 빈 공간(Spacer) 추가
         h_spacer_layout = QHBoxLayout()
         h_spacer_layout.addStretch()
         h_spacer_layout.addLayout(grid_pad)
@@ -253,10 +268,10 @@ class MainWindow(QMainWindow):
         teleop_layout.addLayout(h_spacer_layout)
 
         # ==========================================
-        # 좌측 레이아웃에 상/하단 결합 (카메라 및 기록버튼 5 : Teleop 4)
+        # 좌측 레이아웃에 상/하단 결합 (카메라가 남는 모든 세로 공간 확보)
         # ==========================================
-        left_layout.addWidget(self.gb_visual, stretch=5)
-        left_layout.addWidget(self.gb_teleop, stretch=4)
+        left_layout.addWidget(self.gb_visual, stretch=1)
+        left_layout.addWidget(self.gb_teleop, stretch=0)
 
         # 완성된 좌측 패널을 메인 레이아웃에 추가 (기존처럼 가로 비율 6 유지)
         self.main_layout.addWidget(self.left_container, stretch=6)

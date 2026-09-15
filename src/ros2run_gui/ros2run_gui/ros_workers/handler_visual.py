@@ -36,6 +36,7 @@ class VisualHandler:
                 self.ui.lbl_camera.width(),
                 self.ui.lbl_camera.height(),
                 Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
             )
             self.ui.lbl_camera.setPixmap(scaled_pixmap)
 
