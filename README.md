@@ -136,10 +136,12 @@ local_costmap:
 
 - **시설물 및 분실물 클래스 구성**:
   - 분실물: 지갑(Wallet), 스마트폰, 무선 이어폰 등
-  - 시설물: 도어/창문, 자물쇠(Lock)
+  - 시설물: 소화기(Fire Extinguisher), 쓰레기통(Trash Bin), 도어/창문, 자물쇠(Lock)
 - **2026-09-08 데이터셋 업데이트**:
   - 자물쇠 클래스 현장 데이터 추가 수집 및 라벨링 완료.
   - TensorFlow 이상 판단(시설물 점검) 모델용 자물쇠 Open/Close 및 창문 Open/Close 상태 데이터셋 수집 착수 (현재 Open 상태 데이터셋 수량 부족으로 집중 추가 확보 진행 중).
+- **2026-09-15 점검 타깃 최적화 업데이트**:
+  - 실차 주행 환경에서 조도 및 거리 영향으로 현장 인식률이 불안정한 창문/자물쇠 대신, 고신뢰 인식이 검증된 소화기(`fire extinguisher`) 및 쓰레기통(`trash_bin`)을 경유점 주요 점검 타깃으로 집중 적용 완료.
 
 ---
 
@@ -308,4 +310,4 @@ local_costmap:
 
 - 복도 환경 전용 AMCL 센서 모델 파라미터 튜닝 및 특징점 보강.
 - 비전-미션 파이프라인의 엔드투엔드(End-to-End) 연동 시험 및 TensorRT 최적화 가속.
-- 다중 궤적(5 Trajectory: ALL, Corridor, Elevator, Lounge, Codelab) 자동 순환 및 배터리 저하 시 실시간 도킹 시퀀스 완성.
+- 다중 궤적(9 Trajectory: ALL, Corridor, Elevator, Lounge, Codelab, AllTask, TaskSection 1~3) 자동 순환 및 배터리 저하 시 실시간 도킹 시퀀스 완성.
