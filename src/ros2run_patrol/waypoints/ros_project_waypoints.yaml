@@ -217,9 +217,9 @@ waypoints:
     x: -19.214
     y: -1.909
     yaw: 1.896
-    # task_type: FACILITY_INSPECTION
-    # task_param: 8.0
-    # target_objects: ["fire extinguisher"]
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
 
   # Inspection 9 에서 체크하고 주행 실패가 발생해서 중간 경유점 추가
   - name: Waypoint 10_11
@@ -257,7 +257,7 @@ trajectories:
         "Inspection 6",
         "Inspection 7",
         "Inspection 8",
-        # "Inspection 9", # 창문... 인식이 안됨
+        # "Inspection 9", # 남자 화장실, 휴게실 방향 복도 창문... 인식이 안됨
         "Inspection 10",
         "Waypoint 10_11",
         "Inspection 11", # 코드랩 소화기 인식 실패?
@@ -361,6 +361,7 @@ trajectories:
         "Home",
       ]
 
+  # 강의실 -> 코드랩 공간 -> 강의실
   - name: "TaskSection 1"
     waypoints: [
         "Class 2",
@@ -376,6 +377,7 @@ trajectories:
         "Home",
       ]
 
+  # 강의실 -> 코드랩 옆에 업체 복도 -> 강의실
   - name: "TaskSection 2"
     waypoints: [
         "Class 2",
@@ -388,6 +390,7 @@ trajectories:
         "Home",
       ]
 
+  # 강의실 -> 엘레베이터 공간 -> 건너편 업체 복도 -> 휴게실 -> 강의실
   - name: "TaskSection 3"
     waypoints: [
         "Class 2",
