@@ -17,7 +17,7 @@ import yaml
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from PyQt5.QtCore import QTimer
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QMessageBox
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
@@ -31,7 +31,7 @@ from ros2run_gui.ros_workers.handler_logging import LoggingHandler
 from ros2run_gui.ros_workers.handler_status import StatusHandler
 from ros2run_gui.ros_workers.handler_telemetry import TelemetryHandler
 from ros2run_gui.ros_workers.handler_visual import VisualHandler
-from ros2run_interfaces.msg import MissionStatus, RobotStatus
+from ros2run_interfaces.msg import MissionStatus, PatrolStatus, RobotStatus
 from ros2run_interfaces.srv import (
     CancelMission,
     GetWaypoints,
@@ -48,8 +48,11 @@ class MainROSNode(Node):
         self.ui = ui_window
 
         self.declare_parameter("publish_debug_image", True)
-        self.declare_parameter("image_topic", "/camera/color/image_raw/compressed")
+        self.declare_parameter("image_topic", "/yolo_image/compressed")
+        self.declare_parameter("raw_image_topic", "/camera/color/image_raw/compressed")
         self.image_topic = self.get_parameter("image_topic").value
+        self.raw_image_topic = self.get_parameter("raw_image_topic").value
+        self._last_yolo_time = 0.0
 
         self.bridge = CvBridge()
         self.frame_count = 0
@@ -114,9 +117,18 @@ class MainROSNode(Node):
             depth=10,
         )
 
+        # 1순위: YOLO 디버그 영상 구독
         self.image_sub = self.create_subscription(
-            CompressedImage, self.image_topic, self.image_callback, qos_profile
+            CompressedImage, self.image_topic, self._yolo_image_callback, qos_profile
         )
+        # 2순위 (Fallback): 원본 카메라 영상 구독
+        if self.raw_image_topic and self.raw_image_topic != self.image_topic:
+            self.raw_image_sub = self.create_subscription(
+                CompressedImage,
+                self.raw_image_topic,
+                self._raw_image_callback,
+                qos_profile,
+            )
         self.heartbeat_sub = self.create_subscription(
             String, "/heartbeat", self.heartbeat_callback, 10
         )
@@ -128,6 +140,10 @@ class MainROSNode(Node):
         )
         self.fire_detected_sub = self.create_subscription(
             Bool, "/fire_detected", self.fire_detected_callback, 10
+        )
+        self._last_hazard_popup_wp = ""
+        self.patrol_status_sub = self.create_subscription(
+            PatrolStatus, "/patrol_status", self._patrol_status_callback, 10
         )
         self.ui.btn_clear_fire.clicked.connect(self.handle_fire_cleared)
 
@@ -457,6 +473,42 @@ class MainROSNode(Node):
         msg = Bool()
         msg.data = is_stop
         self.estop_pub.publish(msg)
+
+    def _yolo_image_callback(self, msg):
+        """1순위: YOLO 디버그 영상 수신 시 타임스탬프 갱신 후 화면 표시"""
+        self._last_yolo_time = time.time()
+        self.image_callback(msg)
+
+    def _raw_image_callback(self, msg):
+        """2순위 (Fallback): 최근 1.5초간 YOLO 영상이 없을 때만 원본 카메라 영상 화면 표시"""
+        if time.time() - self._last_yolo_time > 1.5:
+            self.image_callback(msg)
+
+    def _patrol_status_callback(self, msg: PatrolStatus):
+        """순찰 상태 및 이상 이벤트 수신 콜백 (온라인 상태 관리자 팝업 연동)"""
+        if msg.event == PatrolStatus.EVENT_HAZARD_DETECTED:
+            wp_id = msg.current_waypoint_id or f"{msg.current_waypoint_index + 1}번"
+            if self._last_hazard_popup_wp != wp_id:
+                self._last_hazard_popup_wp = wp_id
+                log_msg = f"🚨 [시설물 이상 감지] 경유지 '{wp_id}' 이상 확인! 관리자 확인이 필요합니다."
+                self.logging_handler.append_log(log_msg)
+                self.get_logger().warn(log_msg)
+
+                try:
+                    dialog = QMessageBox(self.ui)
+                    dialog.setIcon(QMessageBox.Warning)
+                    dialog.setWindowTitle("시설물 이상 감지 알림")
+                    dialog.setText(
+                        f"경유점 [{wp_id}]에서 시설물 이상이 감지되었습니다."
+                    )
+                    dialog.setInformativeText(
+                        "로봇은 현장 사진과 로그를 기록한 후 순찰을 계속 진행 중입니다.\n"
+                        "필요시 원격 제어 모드로 전환하여 현장 상황을 확인하십시오."
+                    )
+                    dialog.setStandardButtons(QMessageBox.Ok)
+                    dialog.show()
+                except Exception as e:
+                    self.get_logger().error(f"관리자 이상 알림 팝업 표시 실패: {e}")
 
     def image_callback(self, msg):
         self.last_camera_time = time.time()
