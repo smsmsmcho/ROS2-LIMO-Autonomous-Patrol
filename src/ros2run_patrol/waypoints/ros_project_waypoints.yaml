@@ -130,11 +130,141 @@ waypoints:
     y: 3.895
     yaw: 1.577
 
+  # 경유점 작업용
+  # 강의실 소화기
+  - name: Inspection 1
+    x: -0.553
+    y: 3.072
+    yaw: -1.611
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 좌측 복도 소화기
+  - name: Inspection 2
+    x: 8.112
+    y: 0.991
+    yaw: 1.592
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 코드랩 입구 소화기
+  - name: Inspection 3
+    x: -11.81
+    y: 0.77
+    yaw: 1.557
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 휴게실 복도 소화기
+  - name: Inspection 4
+    x: -20.922
+    y: 0.157
+    yaw: -1.542
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 강의실 오른쪽 업체 복도 소화기 1
+  - name: Inspection 5
+    x: -37.41
+    y: -0.208
+    yaw: -1.635
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 강의실 오른쪽 업체 복도 소화기 2
+  - name: Inspection 6
+    x: -44.546
+    y: 0.054
+    yaw: 1.488
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 엘레베이터 건너편 업체 정문 옆 소화기 2개
+  - name: Inspection 7
+    x: -37.739
+    y: -10.672
+    yaw: -1.568
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher","fire_extinguisher"]
+
+  # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
+  - name: Inspection 8
+    x: -20.495
+    y: -10.672
+    yaw: -1.632
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 남자 화장실, 휴게실 방향 복도 창문
+  - name: Inspection 9
+    x: -16.012
+    y: -10.764
+    yaw: 0.022
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["window","window"]
+
+  # 휴게실 내부 소화기
+  - name: Inspection 10
+    x: -19.214
+    y: -1.909
+    yaw: 1.896
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 코드랩 내부 소화기
+  - name: Inspection 11
+    x: -6.976
+    y: -6.123
+    yaw: -1.605
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["fire extinguisher"]
+
+  # 코드랩 내부 정수기 아래 휴지통 2개
+  - name: Inspection 12
+    x: -2.699
+    y: -1.024
+    yaw: -1.695
+    task_type: FACILITY_INSPECTION
+    task_param: 5.0
+    target_objects: ["trash_bin","trash_bin"]
+
 trajectories:
+  - name: "TaskPoints"
+    waypoints:
+      [
+        "Class 2",
+        "Inspection 1",
+        "Inspection 2",
+        "Inspection 3",
+        "Inspection 4",
+        "Inspection 5",
+        "Inspection 6",
+        "Inspection 7",
+        "Inspection 8",
+        "Inspection 9",
+        "Inspection 10",
+        "Inspection 11",
+        "Inspection 12",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
   - name: "ALL"
     waypoints:
       [
-        "Class 1",
         "Class 2",
         "Class 3 (Front of door)",
         "Corridor 1 (Left end)",
@@ -164,7 +294,6 @@ trajectories:
   - name: "Corridor"
     waypoints:
       [
-        "Class 1",
         "Class 2",
         "Class 3 (Front of door)",
         "Corridor 1 (Left end)",
@@ -184,7 +313,6 @@ trajectories:
   - name: "Elevator"
     waypoints:
       [
-        "Class 1",
         "Class 2",
         "Class 3 (Front of door)",
         "Elevator 1 (Right close fit 1)",
@@ -200,7 +328,6 @@ trajectories:
   - name: "Lounge"
     waypoints:
       [
-        "Class 1",
         "Class 2",
         "Class 3 (Front of door)",
         "Elevator 1 (Right close fit 1)",
@@ -216,7 +343,6 @@ trajectories:
   - name: "Codelab"
     waypoints:
       [
-        "Class 1",
         "Class 2",
         "Class 3 (Front of door)",
         "Elevator 1 (Right close fit 1)",
