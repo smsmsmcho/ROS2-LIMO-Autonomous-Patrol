@@ -17,10 +17,10 @@ class FacilityAlignmentController:
         self,
         kp: float = 0.0025,
         tolerance_px: float = 40.0,
-        max_rot_speed: float = 0.25,
+        max_rot_speed: float = 0.30,
         min_rot_speed: float = 0.08,
-        scan_speed: float = 0.22,
-        max_scan_angle_rad: float = 0.785,  # 45도 = 약 0.785 rad
+        scan_speed: float = 0.28,
+        max_scan_angle_rad: float = 0.70,  # 약 40도 스캔
         logger: Callable[[str], None] | None = None,
     ):
         self.kp = kp
@@ -38,13 +38,24 @@ class FacilityAlignmentController:
         바운딩 박스 목록 중 target_classes에 해당하는 박스들의 화면 중심 X좌표 계산.
         - 복수 개 검출 시(예: 소화기 2개): 두 객체를 모두 감싸는 합성 중심 계산.
         - 단일 객체 검출 시: 해당 객체의 중심 계산.
-        - 미검출 시: None 반환.
+        - 최소 크기(가로/세로 20px) 이상인 유효 박스만 필터링.
         """
         valid_boxes = []
         for b in boxes:
             cls_name = getattr(b, "class_name", "").strip().replace(" ", "_")
             prob = float(getattr(b, "probability", 0.0))
-            if prob >= 0.5 and cls_name in target_classes:
+            xmin = int(getattr(b, "xmin", 0))
+            xmax = int(getattr(b, "xmax", 0))
+            ymin = int(getattr(b, "ymin", 0))
+            ymax = int(getattr(b, "ymax", 0))
+
+            # 원거리 극소 노이즈(가로/세로 20px 미만) 필터링
+            if (
+                prob >= 0.5
+                and cls_name in target_classes
+                and (xmax - xmin) >= 20
+                and (ymax - ymin) >= 20
+            ):
                 valid_boxes.append(b)
 
         if not valid_boxes:
@@ -101,10 +112,8 @@ class FacilityAlignmentController:
         aligned = False
         target_spotted = False
 
-        # 45도 회전에 필요한 시간 계산 (rad / speed)
-        scan_quarter_time = self.max_scan_angle_rad / self.scan_speed  # 약 3.5초 내외
-        # 최대 허용 타임아웃 내로 배분
-        scan_step_time = min(scan_quarter_time, timeout_sec * 0.35)
+        # 스캔 단일 방향(약 40도) 회전에 필요한 시간 계산 (0.70 rad / 0.28 rad/s = 2.5초)
+        scan_step_time = self.max_scan_angle_rad / self.scan_speed
 
         # -------------------------------------------------------------
         # 1단계: 초기 정지 상태에서 타깃 포착 여부 확인
@@ -118,11 +127,11 @@ class FacilityAlignmentController:
             )
 
         # -------------------------------------------------------------
-        # 2단계: 미포착 시 좌우 제한 각도(±45도) 스캔
+        # 2단계: 미포착 시 좌우 제한 각도(±40도) 스캔
         # -------------------------------------------------------------
         if not target_spotted:
-            # (2-1) 좌측 45도 회전 스캔 (+angular_z)
-            self._log("[VisualAlign] 타깃 미인식 -> 좌측 45도 스캔 시작")
+            # (2-1) 좌측 40도 회전 스캔 (+angular_z)
+            self._log("[VisualAlign] 타깃 미인식 -> 좌측 40도 스캔 시작")
             scan_left_start = time.time()
             while (time.time() - scan_left_start) < scan_step_time and (
                 time.time() - start_time
@@ -138,9 +147,9 @@ class FacilityAlignmentController:
                 cmd_vel_func(0.0, self.scan_speed)
                 time.sleep(0.05)
 
-            # (2-2) 좌측 미발견 시 우측 90도 반대 회전 스캔 (-angular_z)
+            # (2-2) 좌측 미발견 시 우측 80도 반대 회전 스캔 (-angular_z)
             if not target_spotted and (time.time() - start_time) < timeout_sec:
-                self._log("[VisualAlign] 좌측 미발견 -> 우측 90도 반대 스캔 시작")
+                self._log("[VisualAlign] 좌측 미발견 -> 우측 80도 반대 스캔 시작")
                 scan_right_start = time.time()
                 while (time.time() - scan_right_start) < (scan_step_time * 2.0) and (
                     time.time() - start_time
@@ -164,7 +173,6 @@ class FacilityAlignmentController:
             time.sleep(0.1)
 
             align_start = time.time()
-            # 조준은 최대 2.5초 내에 완료
             while (time.time() - align_start) < 2.5 and (
                 time.time() - start_time
             ) < timeout_sec:
@@ -174,6 +182,7 @@ class FacilityAlignmentController:
                 if target_cx is not None:
                     is_done, ang_z, err_x = self.compute_alignment_cmd(target_cx)
                     if is_done:
+                        cmd_vel_func(0.0, 0.0)
                         aligned = True
                         self._log(
                             f"[VisualAlign] 시설물 중앙 조준 완료 (err_x={err_x:.1f}px)"
@@ -181,7 +190,6 @@ class FacilityAlignmentController:
                         break
                     cmd_vel_func(0.0, ang_z)
                 else:
-                    # 일시 깜빡임 시 감속 유지
                     cmd_vel_func(0.0, 0.0)
 
                 time.sleep(0.05)

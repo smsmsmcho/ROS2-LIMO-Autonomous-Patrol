@@ -44,6 +44,7 @@ class WaypointTaskProcessor:
         latest_boxes_supplier: Callable[[], list] | None = None,
         wait_sec: float = 0.0,
         target_objects: list[str] | None = None,
+        cmd_vel_publisher: Callable[[float, float], None] | None = None,
     ) -> tuple[bool, str]:
         """
         요청받은 태스크 유형(task_type)에 따라 알맞은 작업 핸들러로 분기 실행
@@ -59,6 +60,7 @@ class WaypointTaskProcessor:
                 latest_boxes_supplier=latest_boxes_supplier,
                 wait_sec=wait_sec,
                 target_objects=target_objects,
+                cmd_vel_publisher=cmd_vel_publisher,
             )
         elif task_type == WaypointTaskType.NONE:
             msg = f"경유지 '{wp_id}' 작업 없음(NONE) -> 즉시 완료"
@@ -77,6 +79,7 @@ class WaypointTaskProcessor:
         latest_boxes_supplier: Callable[[], list] | None = None,
         wait_sec: float = 0.0,
         target_objects: list[str] | None = None,
+        cmd_vel_publisher: Callable[[float, float], None] | None = None,
     ) -> tuple[bool, str]:
         """
         시설물 점검:
@@ -104,13 +107,28 @@ class WaypointTaskProcessor:
         is_facility_normal: bool = True
         inspection_details: list[str] = []
 
-        # 2. 시설물 점검 안내 음성 출력 및 관측 샘플링 수행
+        # 2. 시설물 점검 안내 음성 출력 및 비전 회전 정렬 수행
         if self._hmi:
             self._hmi("시설물 점검을 시작합니다.")
 
+        # 타깃 객체가 정의되어 있고 모터 제어가 가능한 경우 제자리 회전 중앙 정렬 실행 (사전 준비 단계)
+        if (
+            expected_counts
+            and latest_boxes_supplier is not None
+            and cmd_vel_publisher is not None
+        ):
+            target_classes = set(expected_counts.keys())
+            self.alignment_controller.align_to_facility(
+                latest_boxes_supplier=latest_boxes_supplier,
+                cmd_vel_func=cmd_vel_publisher,
+                target_classes=target_classes,
+                timeout_sec=4.0,
+            )
+
         if expected_counts and latest_boxes_supplier is not None:
-            observation_sec = max(wait_sec, 1.0)
-            sample_interval = 0.2  # 200ms 간격 (5초 관측 시 총 25회)
+            # 본 관측 샘플링: 마지막 멘트 재생 시간(약 2.5초)을 제외한 나머지 시간 동안 관측 수행
+            observation_sec = max(wait_sec - 2.5, 3.0)
+            sample_interval = 0.2  # 200ms 간격 (약 20~25회 샘플링)
             total_samples = max(1, int(observation_sec / sample_interval))
 
             # 요구 수량 충족 횟수 및 최대 검출 수량 카운트
@@ -187,12 +205,14 @@ class WaypointTaskProcessor:
                 self._hmi("시설물 점검이 완료되었습니다.")
             msg = f"경유지 '{wp_id}' 시설물 점검 정상 완료 -> ({detail_str}) (사진: {common_image_path})"
             self._log(f"[점검성공] {msg}")
+            time.sleep(2.5)  # 안내 음성 재생 완료 대기 (조기 이동 방지)
             return True, msg
         else:
             if self._hmi:
                 self._hmi("시설물 이상이 감지되었습니다.")
             msg = f"경유지 '{wp_id}' 시설물 이상/미검출 확인 -> ({detail_str}) (사진: {common_image_path})"
             self._log(f"[점검이상] {msg}")
+            time.sleep(2.5)  # 안내 음성 재생 완료 대기 (조기 이동 방지)
             return False, msg
 
     def save_inspection_record(
