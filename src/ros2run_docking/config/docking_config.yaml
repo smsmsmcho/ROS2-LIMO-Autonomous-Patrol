@@ -17,8 +17,8 @@ docking_manager:
     docking_stations:
       station_16:
         marker_id: 16
-        x: -1.8036
-        y: 10.9605
+        x: -2.709
+        y: 10.789
         # initial_pose(-1.4959 rad)에서 180도(+pi rad) 회전된 값
         yaw: 1.6457
         frame_id: "map"
