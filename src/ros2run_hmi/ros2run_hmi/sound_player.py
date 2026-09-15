@@ -142,6 +142,10 @@ class SoundPlayer(Node):
             "원격 제어 모드가 시작되었습니다.": "remote_start.mp3",
             "원격 제어가 종료되었습니다.": "remote_end.mp3",
             "주행에 실패했습니다. 관리자 제어를 요청합니다.": "nav_failed.mp3",
+            "점검 경유지에 도착했습니다.": "inspection_arrival.mp3",
+            "시설물 점검을 시작합니다.": "inspection_start.mp3",
+            "시설물 점검이 완료되었습니다.": "inspection_success.mp3",
+            "시설물 이상이 감지되었습니다.": "inspection_warning.mp3",
         }
 
         # 1. 사전 생성된 MP3 오디오 파일 탐색 (ROS 2 표준 install share 경로 탐색)

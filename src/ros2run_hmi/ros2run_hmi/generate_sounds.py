@@ -17,6 +17,11 @@ AUDIO_MAP = {
     "remote_end": "원격 제어가 종료되었습니다.",
     # 오프라인 주행 실패 고착
     "nav_failed": "주행에 실패했습니다. 관리자 제어를 요청합니다.",
+    # 시설물 점검 오프라인 안내
+    "inspection_arrival": "점검 경유지에 도착했습니다.",
+    "inspection_start": "시설물 점검을 시작합니다.",
+    "inspection_success": "시설물 점검이 완료되었습니다.",
+    "inspection_warning": "시설물 이상이 감지되었습니다.",
 }
 
 # 저장 경로 지정
