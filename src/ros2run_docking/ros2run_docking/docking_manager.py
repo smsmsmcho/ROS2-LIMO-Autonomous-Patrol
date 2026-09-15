@@ -336,27 +336,26 @@ class DockingManager(Node):
     def control_loop(self) -> None:
         self.publish_state()
 
-        if self.state in [DockState.IDLE, DockState.NAVIGATE_TO_WAIT_POINT]:
-            # IDLE 또는 Nav2 대기점 주행 중에는 /cmd_vel 토픽을 퍼블리시하지 않음 (Nav2 및 순찰 주행 간섭 완전 방지)
+        if self.state in [
+            DockState.IDLE,
+            DockState.NAVIGATE_TO_WAIT_POINT,
+            DockState.DOCKED,
+            DockState.FAILED,
+        ]:
+            if self.state == DockState.DOCKED:
+                self.publish_docked(True)
+            elif self.state == DockState.FAILED:
+                self.publish_docked(False)
+            # 대기, 주행, 도킹완료, 실패 상태에서는 /cmd_vel 토픽을 퍼블리시하지 않음 (Nav2 및 순찰 주행 간섭 방지)
             return
 
         if self._elapsed(self.docking_start_time) > self.max_docking_time_sec:
             if self.state not in [DockState.DOCKED, DockState.FAILED]:
                 self.transition_to(DockState.FAILED, "최대 도킹 허용 시간 초과")
-
-        if self.state == DockState.DOCKED:
-            self.publish_stop()
-            self.publish_docked(True)
-            return
-
-        if self.state == DockState.FAILED:
-            self.publish_stop()
-            self.publish_docked(False)
-            return
+                return
 
         if self.is_charging():
             self.transition_to(DockState.DOCKED, "충전 전류 감지됨")
-            self.publish_stop()
             self.publish_docked(True)
             return
 
