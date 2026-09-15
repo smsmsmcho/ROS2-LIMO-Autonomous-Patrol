@@ -100,24 +100,24 @@ class WaypointTaskProcessor:
             expected_counts[target] = expected_counts.get(target, 0) + 1
 
         is_facility_normal: bool = True
-        initial_frame = latest_image_supplier()
         inspection_details: list[str] = []
 
-        # 2. 시설물 점검 안내 음성 출력 및 시간 윈도우 다수결 샘플링 수행
+        # 2. 시설물 점검 안내 음성 출력 및 관측 샘플링 수행
         if self._hmi:
             self._hmi("시설물 점검을 시작합니다.")
 
         if expected_counts and latest_boxes_supplier is not None:
             observation_sec = max(wait_sec, 1.0)
-            sample_interval = 0.05
+            sample_interval = 0.2  # 200ms 간격 (5초 관측 시 총 25회)
             total_samples = max(1, int(observation_sec / sample_interval))
 
-            satisfied_samples = 0
+            # 요구 수량 충족 횟수 및 최대 검출 수량 카운트
+            satisfied_counts: dict[str, int] = {k: 0 for k in expected_counts}
             max_detected_counts: dict[str, int] = {k: 0 for k in expected_counts}
-            open_lock_detected_count = 0
+            open_lock_count = 0
 
             self._log(
-                f"[{wp_id}] 관측 샘플링 개시 ({observation_sec:.1f}초 동안 총 {total_samples}회, 요구수량: {expected_counts})"
+                f"[{wp_id}] 관측 샘플링 개시 ({observation_sec:.1f}초, 요구수량: {expected_counts})"
             )
 
             for _ in range(total_samples):
@@ -131,56 +131,38 @@ class WaypointTaskProcessor:
                     if prob >= 0.5:
                         sample_counts[cls_name] = sample_counts.get(cls_name, 0) + 1
                         if cls_name == "locks_OPEN":
-                            open_lock_detected_count += 1
+                            open_lock_count += 1
 
-                # 각 클래스별 최대 동시 검출 개수 갱신
-                for target_cls in expected_counts:
-                    detected_cnt = sample_counts.get(target_cls, 0)
-                    max_detected_counts[target_cls] = max(
-                        max_detected_counts[target_cls], detected_cnt
-                    )
-
-                # 이번 샘플에서 모든 요구 객체 수량 충족 여부
-                all_satisfied = True
                 for target_cls, req_cnt in expected_counts.items():
-                    if sample_counts.get(target_cls, 0) < req_cnt:
-                        all_satisfied = False
-                        break
-
-                if all_satisfied:
-                    satisfied_samples += 1
+                    cnt = sample_counts.get(target_cls, 0)
+                    max_detected_counts[target_cls] = max(
+                        max_detected_counts[target_cls], cnt
+                    )
+                    if cnt >= req_cnt:
+                        satisfied_counts[target_cls] += 1
 
                 time.sleep(sample_interval)
 
-            # 다수결 판정 분석
-            hit_ratio = satisfied_samples / total_samples
-            self._log(
-                f"[{wp_id}] 샘플링 완료: 전체 충족 {satisfied_samples}/{total_samples}회 ({hit_ratio * 100:.1f}%), 최대 동시검출={max_detected_counts}"
-            )
-
-            # 판정 기준:
-            # - 복수 요구(최대 수량 >= 2)인 경우: 최대 동시검출 수량 만족 + 동시충족 비율 20% 이상 또는 단일 검출 비율 30% 이상
-            # - 단일 요구인 경우: 동시충족 비율 25% 이상
-            has_multi_demand = any(cnt >= 2 for cnt in expected_counts.values())
-            min_ratio_thresh = 0.20 if has_multi_demand else 0.25
-
+            # 판정 기준: 1회성 노이즈를 배제하기 위해 최소 2회 이상 요구 수량 충족 시 정상으로 판정
+            MIN_CONFIRM_COUNT = 2
             for target_cls, req_cnt in expected_counts.items():
-                max_seen = max_detected_counts.get(target_cls, 0)
-                if max_seen < req_cnt or hit_ratio < min_ratio_thresh:
-                    is_facility_normal = False
+                satisfied_cnt = satisfied_counts.get(target_cls, 0)
+                max_cnt = max_detected_counts.get(target_cls, 0)
+                if satisfied_cnt >= MIN_CONFIRM_COUNT:
                     inspection_details.append(
-                        f"[{target_cls}] 요구 {req_cnt}개 중 최대 {max_seen}개 검출 (비율: {hit_ratio * 100:.1f}%)"
+                        f"[{target_cls}] 정상 확인 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
                     )
                 else:
+                    is_facility_normal = False
                     inspection_details.append(
-                        f"[{target_cls}] 정상 확인 (요구 {req_cnt}개, 최대 {max_seen}개, 비율: {hit_ratio * 100:.1f}%)"
+                        f"[{target_cls}] 미검출/수량부족 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
                     )
 
-            # 잠금장치 열림(locks_OPEN) 이상 감지 체크
-            if open_lock_detected_count > int(total_samples * 0.2):
+            # 잠금장치 열림(locks_OPEN) 이상 감지 (2회 이상 확인 시)
+            if open_lock_count >= MIN_CONFIRM_COUNT:
                 is_facility_normal = False
                 inspection_details.append(
-                    f"🚨 [경고] 잠금장치 열림(locks_OPEN) 감지됨 ({open_lock_detected_count}/{total_samples}회)"
+                    f"🚨 [경고] 잠금장치 열림(locks_OPEN) 감지됨 ({open_lock_count}회)"
                 )
         else:
             # target_objects가 없거나 BoundingBoxes 공급자가 없는 경우 대기 시간 소요
