@@ -26,7 +26,7 @@ from ros2run_interfaces.srv import (
 )
 
 from .patrol_route import PatrolRoute
-from .patrol_types import PatrolEvent, PatrolState, Waypoint
+from .patrol_types import PatrolEvent, PatrolState, Waypoint, WaypointTaskType
 
 
 class PatrolManager(Node):
@@ -409,19 +409,32 @@ class PatrolManager(Node):
 
     def _execute_waypoint_task(self, wp: Waypoint) -> bool:
         """PatrolTaskNode에 /execute_waypoint_task 서비스 위임 호출"""
+        if getattr(wp, "task_type", WaypointTaskType.NONE) == WaypointTaskType.NONE:
+            self.get_logger().info(
+                f"[PATROL] Waypoint '{wp.id}' 작업 타입 없음(NONE) -> 지점 작업 및 대기 생략"
+            )
+            return True
+
         if not self.task_client.wait_for_service(timeout_sec=3.0):
             self.get_logger().warn(
-                "PatrolTaskNode 서비스 (/execute_waypoint_task) 연결 실패 -> 기본 대기 스킵 처리"
+                "PatrolTaskNode 서비스 (/execute_waypoint_task) 연결 실패 -> 대기 스킵 처리"
             )
-            time.sleep(getattr(wp, "task_param", 1.0))
+            wait_time = float(getattr(wp, "task_param", 0.0))
+            if wait_time > 0.0:
+                time.sleep(wait_time)
             return True
 
         req = WaypointTask.Request()
         req.waypoint_id = str(wp.id)
-        req.task_type = int(getattr(wp, "task_type", 1))
+        req.task_type = int(getattr(wp, "task_type", WaypointTaskType.NONE))
+        req.wait_duration = float(getattr(wp, "task_param", 0.0))
+        target_objs = getattr(wp, "target_objects", [])
+        req.target_objects = (
+            [str(obj) for obj in target_objs] if isinstance(target_objs, list) else []
+        )
 
         self.get_logger().info(
-            f"PatrolTaskNode로 태스크 요청 전송: Waypoint '{wp.id}' (Type={req.task_type})"
+            f"PatrolTaskNode로 태스크 요청 전송: Waypoint '{wp.id}' (Type={req.task_type}, Wait={req.wait_duration}s, Targets={req.target_objects})"
         )
         fut = self.task_client.call_async(req)
 

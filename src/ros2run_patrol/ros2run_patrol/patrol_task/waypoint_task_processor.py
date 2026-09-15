@@ -7,6 +7,7 @@ ros2run_patrol.patrol_task - Waypoint Task Processor
 - wp8 집중 감시/불꽃 탐지는 경유지 도착 후 센서 데이터 및 카메라 캡처를 기록하여 처리합니다.
 """
 
+import re
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -33,64 +34,60 @@ class WaypointTaskProcessor:
         wp_id: str,
         task_type: int,
         latest_image_supplier: Callable[[], np.ndarray | None],
+        wait_sec: float = 0.0,
+        target_objects: list[str] | None = None,
     ) -> tuple[bool, str]:
         """
         요청받은 태스크 유형(task_type)에 따라 알맞은 작업 핸들러로 분기 실행
         """
         self._log(
-            f"[TaskProcessor] 태스크 처리 개시 (Waypoint: '{wp_id}', Type: {task_type})"
+            f"[TaskProcessor] 태스크 처리 개시 (Waypoint: '{wp_id}', Type: {task_type}, Wait: {wait_sec}s, Targets: {target_objects})"
         )
 
         if task_type == WaypointTaskType.FACILITY_INSPECTION:
             return self.execute_facility_inspection(
                 wp_id=wp_id,
                 latest_image_supplier=latest_image_supplier,
+                wait_sec=wait_sec,
+                target_objects=target_objects,
             )
-        elif task_type == WaypointTaskType.DEFAULT_TASK:
-            return self.execute_default_task(wp_id, latest_image_supplier)
+        elif task_type == WaypointTaskType.NONE:
+            msg = f"경유지 '{wp_id}' 작업 없음(NONE) -> 즉시 완료"
+            self._log(f"[TaskProcessor] {msg}")
+            return True, msg
         else:
-            return self.execute_default_task(wp_id, latest_image_supplier)
+            self._log(
+                f"[TaskProcessor] 알 수 없는 태스크 타입({task_type}) -> 스킵 처리"
+            )
+            return True, f"경유지 '{wp_id}' 알 수 없는 태스크 스킵"
 
-    def execute_default_task(
-        self,
-        wp_id: str,
-        latest_image_supplier: Callable[[], np.ndarray | None],
-        wait_sec: float = 5.0,
-    ) -> tuple[bool, str]:
-        """기본 점검: 센서 데이터 수집 + 이미지 저장 + 대기 + 로깅"""
-        self._log(
-            f"[DEFAULT_TASK] 경유지 '{wp_id}' 기본 점검 수행 및 대기 진행 중 (총 {wait_sec:.1f}초)..."
-        )
-
-        # 1. 캡처 및 센서 데이터 기록
-        latest_image = latest_image_supplier()
-        image_path = self.save_inspection_record(wp_id, False, False, latest_image)
-
-        # 2. 대기
-        time.sleep(wait_sec)
-
-        msg = f"경유지 '{wp_id}' 기본 점검 완료 (사진 저장: {image_path}, {wait_sec:.1f}초 대기 완료)"
-        self._log(f"✅ {msg}")
-        return True, msg
-
-    # def FACILITY_INSPECTION
     def execute_facility_inspection(
         self,
         wp_id: str,
         latest_image_supplier: Callable[[], np.ndarray | None],
+        wait_sec: float = 0.0,
+        target_objects: list[str] | None = None,
     ) -> tuple[bool, str]:
         """
         시설물 점검:
-        - yolo 분석을 통해 시설물 이상 시 비상 대기(success=False), 정상일때 이동(success=True) 반환
+        - 비전 영상 캡처 및 타깃 객체(target_objects) 점검
+        - 점검 결과 정상 시 success=True, 이상 감지 시 success=False 반환
+        - wait_sec > 0 이면 지정 시간 대기, wait_sec <= 0 이면 작업 소요 시간만 소요 후 즉시 반환
         """
-        self._log(f"경유지 '{wp_id}' 시설물 점검 시작")
+        self._log(
+            f"경유지 '{wp_id}' 시설물 점검 시작 (대기 설정: {wait_sec:.1f}초, 대상: {target_objects})"
+        )
 
         is_facility_normal: bool = True
-        # 공통 동작
         initial_frame = latest_image_supplier()
         common_image_path = self.save_inspection_record(
             wp_id, True, is_facility_normal, initial_frame
         )
+
+        # 대기 시간 처리: wait_sec > 0 일 때만 추가 대기
+        if wait_sec > 0.0:
+            self._log(f"경유지 '{wp_id}' 지정 대기 시간({wait_sec:.1f}초) 대기 중...")
+            time.sleep(wait_sec)
 
         if is_facility_normal:
             msg = f"경유지 '{wp_id}' 시설물 점검 완료 -> 다음 경유지 이동 개시 (사진 저장: {common_image_path})"
@@ -102,12 +99,17 @@ class WaypointTaskProcessor:
             return False, msg
 
     def save_inspection_record(
-        self, wp_id: str, is_facility_inspected: bool, is_facility_normal: bool, frame: np.ndarray | None
+        self,
+        wp_id: str,
+        is_facility_inspected: bool,
+        is_facility_normal: bool,
+        frame: np.ndarray | None,
     ) -> str:
         """현재 센서 데이터 및 이미지를 InspectionLogger로 기록"""
         filepath_str = ""
         if frame is not None:
-            filename = f"{wp_id}_{datetime.now():%Y%m%d_%H%M%S}.jpg"
+            safe_id = re.sub(r"[^\w\-]", "_", wp_id)
+            filename = f"{safe_id}_{datetime.now():%Y%m%d_%H%M%S}.jpg"
             filepath = self.image_save_dir / filename
             if cv2.imwrite(str(filepath), frame):
                 filepath_str = str(filepath)

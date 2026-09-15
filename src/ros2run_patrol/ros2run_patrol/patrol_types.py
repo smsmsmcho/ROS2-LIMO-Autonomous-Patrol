@@ -5,7 +5,8 @@ PatrolManager에서 사용하는 내부 전용 타입, Enum, Data Class 정의 �
 시스템 전체 FSM(RobotState)과 별개로 순찰 시나리오 진행을 위한 상태를 관리합니다.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
 from enum import IntEnum
 
 
@@ -42,8 +43,7 @@ class WaypointTaskType(IntEnum):
     """
 
     NONE = 0
-    DEFAULT_TASK = 1  # 일반 지점: 센서 기록 + 사진 촬영 + 대기
-    FACILITY_INSPECTION = 2  # 시설물 점검: 회전 + YOLO 객체 탐지 + 캡처
+    FACILITY_INSPECTION = 1  # 시설물 점검: 비전 객체 탐지 + 캡처, 기록
 
 
 @dataclass
@@ -64,5 +64,6 @@ class Waypoint:
     x: float
     y: float
     yaw: float
-    task_type: WaypointTaskType = WaypointTaskType.DEFAULT_TASK
-    task_param: float = 4.0
+    task_type: WaypointTaskType = WaypointTaskType.NONE
+    task_param: float = 0.0
+    target_objects: list[str] = field(default_factory=list)

@@ -3,10 +3,10 @@ patrol_config.py
 YAML 설정 파일 구조를 표현하는 Dataclass 및 설정 파일 로딩 함수.
 """
 
-from dataclasses import dataclass, field
 import os
+from dataclasses import dataclass, field
+
 import yaml
-from typing import Optional
 
 from .patrol_types import Waypoint, WaypointTaskType
 
@@ -40,7 +40,7 @@ class PatrolConfig:
     trajectories: list[TrajectoryConfig] = field(default_factory=list)
 
 
-def load_patrol_config(config_path = None) -> PatrolConfig | None:
+def load_patrol_config(config_path=None) -> PatrolConfig | None:
     """
     YAML 파일에서 전체 순찰 경로 설정 데이터를 읽어 PatrolConfig 객체로 반환합니다.
     """
@@ -84,13 +84,19 @@ def load_patrol_config(config_path = None) -> PatrolConfig | None:
         )
 
         # 2. Waypoints 파싱 (바로 Waypoint 도메인 객체로 매핑)
-        default_task = WaypointTaskType.DEFAULT_TASK
+        default_task = WaypointTaskType.NONE
         waypoints = []
 
         for wp in raw_data.get("waypoints", []):
             task_str = str(wp.get("task_type", ""))
-            # Enum 변환 (없을 경우 안전하게 DEFAULT_TASK 기본값 사용)
+            # Enum 변환 (지정되지 않은 경우 기본 NONE 사용)
             task_enum = WaypointTaskType.__members__.get(task_str, default_task)
+            target_objects_raw = wp.get("target_objects", [])
+            target_objects = (
+                [str(obj) for obj in target_objects_raw]
+                if isinstance(target_objects_raw, list)
+                else []
+            )
 
             waypoints.append(
                 Waypoint(
@@ -98,8 +104,9 @@ def load_patrol_config(config_path = None) -> PatrolConfig | None:
                     x=float(wp.get("x", 0.0)),
                     y=float(wp.get("y", 0.0)),
                     yaw=float(wp.get("yaw", 0.0)),
-                    task_type=task_enum or WaypointTaskType.DEFAULT_TASK,
-                    task_param=float(wp.get("task_param", 1.0)),
+                    task_type=task_enum or WaypointTaskType.NONE,
+                    task_param=float(wp.get("task_param", 0.0)),
+                    target_objects=target_objects,
                 )
             )
 

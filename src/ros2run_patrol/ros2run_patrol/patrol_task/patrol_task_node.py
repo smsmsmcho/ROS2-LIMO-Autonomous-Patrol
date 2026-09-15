@@ -6,6 +6,8 @@ ros2run_patrol.patrol_task - Patrol Task Execution ROS 2 Node
 - wp8 집중 감시 구역 도착 시 센서 데이터(/sensor/flame 등) 및 카메라 캡처를 기록하고 화재 여부를 점검합니다.
 """
 
+import re
+
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge
@@ -85,10 +87,11 @@ class PatrolTaskNode(Node):
             return None
 
     def _publish_arrival_tts(self, wp_id: str):
-        """경유지 도착 음성 안내 TTS 명령을 /hmi/command 로 전송"""
-        tts_cmd = f"TTS:{wp_id} 경유지에 도착했습니다."
+        """경유지 도착 음성 안내 TTS 명령을 /hmi/command 로 전송 (괄호 및 보조 설명 제거)"""
+        clean_name = re.sub(r"\(.*?\)", "", wp_id).strip()
+        tts_cmd = f"TTS:{clean_name} 경유지에 도착했습니다."
         self.get_logger().info(
-            f"[PATROL_TASK] /hmi/command 로 도착 TTS 전달: '{tts_cmd}'"
+            f"[PATROL_TASK] /hmi/command 로 도착 TTS 전달: '{tts_cmd}' (원본: '{wp_id}')"
         )
         msg = String()
         msg.data = tts_cmd
@@ -97,10 +100,17 @@ class PatrolTaskNode(Node):
     def handle_execute_waypoint_task(self, request, response) -> WaypointTask.Response:
         wp_id = request.waypoint_id
         task_type = request.task_type
+        wait_duration = float(getattr(request, "wait_duration", 0.0))
+        target_objects = list(getattr(request, "target_objects", []))
 
         self.get_logger().info(
-            f"===> [TASK SERVICE] 수신: waypoint_id='{wp_id}', task_type={task_type}"
+            f"===> [TASK SERVICE] 수신: waypoint_id='{wp_id}', task_type={task_type}, wait={wait_duration}s, targets={target_objects}"
         )
+
+        if task_type == WaypointTask.Request.TASK_TYPE_NONE:
+            response.success = True
+            response.message = f"경유지 '{wp_id}' 단순 통과 (태스크 없음)"
+            return response
 
         # 센서 데이터 획득 및 경유지 도착 음성 TTS 명령 발송
         self._publish_arrival_tts(wp_id)
@@ -110,6 +120,8 @@ class PatrolTaskNode(Node):
             wp_id=wp_id,
             task_type=task_type,
             latest_image_supplier=self._get_latest_image,
+            wait_sec=wait_duration,
+            target_objects=target_objects,
         )
 
         response.success = success
