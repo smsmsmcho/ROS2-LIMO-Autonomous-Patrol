@@ -66,7 +66,7 @@ class YoloObjectDetectionNode(Node):
 
         default_yolo_path = os.path.join(default_model_dir, "best.engine")
         default_lock_path = os.path.join(
-            default_model_dir, "lock_classfier_limo_3112.keras"
+            default_model_dir, "lock_classifier_limo_3112.keras"
         )
 
         # 2. ROS 2 파라미터 선언

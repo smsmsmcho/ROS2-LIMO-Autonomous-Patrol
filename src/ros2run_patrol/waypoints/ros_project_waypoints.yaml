@@ -192,7 +192,7 @@ waypoints:
     yaw: -1.568
     task_type: FACILITY_INSPECTION
     task_param: 5.0
-    target_objects: ["fire extinguisher","fire_extinguisher"]
+    target_objects: ["fire extinguisher", "fire extinguisher"]
 
   # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
   - name: Inspection 8
@@ -210,7 +210,7 @@ waypoints:
     yaw: 0.022
     task_type: FACILITY_INSPECTION
     task_param: 5.0
-    target_objects: ["window","window"]
+    target_objects: ["window", "window"]
 
   # 휴게실 내부 소화기
   - name: Inspection 10
@@ -237,7 +237,7 @@ waypoints:
     yaw: -1.695
     task_type: FACILITY_INSPECTION
     task_param: 5.0
-    target_objects: ["trash_bin","trash_bin"]
+    target_objects: ["trash_bin", "trash_bin"]
 
 trajectories:
   - name: "TaskPoints"
