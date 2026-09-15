@@ -51,6 +51,7 @@ class MainWindow(QMainWindow):
         self.cmd_timer.timeout.connect(self._on_cmd_timer_tick)
 
         self.setup_fire_dialog()
+        self.setup_hazard_dialog()
 
         # UI 생성 함수들 호출
         self.init_left_panel()
@@ -81,6 +82,85 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.btn_clear_fire)
 
         self.fire_dialog.setLayout(layout)
+
+    def setup_hazard_dialog(self):
+        """시설물 이상 경고 다이얼로그 UI 구성 (리모 디스플레이 및 우측 배치 최적화)"""
+        self.hazard_dialog = QDialog(self)
+        self.hazard_dialog.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
+        self.hazard_dialog.setModal(False)
+        self.hazard_dialog.resize(460, 270)
+
+        self.hazard_dialog.setStyleSheet("""
+            QDialog {
+                background-color: #fffbe6;
+                border: 3px solid #faad14;
+                border-radius: 12px;
+            }
+            QLabel#hazard_title {
+                font-size: 21px;
+                font-weight: bold;
+                color: #d46b08;
+                margin-top: 5px;
+            }
+            QLabel#hazard_info {
+                font-size: 16px;
+                color: #1f1f1f;
+                padding: 8px 12px;
+            }
+            QPushButton {
+                background-color: #faad14;
+                color: white;
+                font-size: 18px;
+                font-weight: bold;
+                padding: 10px;
+                min-height: 48px;
+                border-radius: 8px;
+                border: none;
+            }
+            QPushButton:hover {
+                background-color: #d48806;
+            }
+            QPushButton:pressed {
+                background-color: #ad6800;
+            }
+        """)
+
+        layout = QVBoxLayout()
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(10)
+
+        self.lbl_hazard_title = QLabel("[시설물 이상 감지 알림]")
+        self.lbl_hazard_title.setObjectName("hazard_title")
+        self.lbl_hazard_title.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self.lbl_hazard_title)
+
+        self.lbl_hazard_info = QLabel("경유지에서 시설물 이상이 감지되었습니다.")
+        self.lbl_hazard_info.setObjectName("hazard_info")
+        self.lbl_hazard_info.setAlignment(Qt.AlignCenter)
+        self.lbl_hazard_info.setWordWrap(True)
+        layout.addWidget(self.lbl_hazard_info)
+
+        self.btn_hazard_confirm = QPushButton("확인 (닫기)")
+        self.btn_hazard_confirm.clicked.connect(self.hazard_dialog.hide)
+        layout.addWidget(self.btn_hazard_confirm)
+
+        self.hazard_dialog.setLayout(layout)
+
+    def show_hazard_dialog(self, wp_id: str):
+        """시설물 이상 다이얼로그 표시 (우측 배치: 좌측 카메라 화면 가림 방지)"""
+        self.lbl_hazard_info.setText(
+            f"경유점 [{wp_id}]에서 시설물 이상이 감지되었습니다.\n\n"
+            "현장 사진 및 로그 기록 후 순찰을 계속 진행 중입니다.\n"
+            "필요시 원격 제어로 현장 상황을 확인하십시오."
+        )
+        geo = self.geometry()
+        # 우측 끝 여백 25px 기준 배치 (좌측 카메라 화면 보호)
+        x = geo.x() + geo.width() - self.hazard_dialog.width() - 25
+        y = geo.y() + (geo.height() - self.hazard_dialog.height()) // 2
+        self.hazard_dialog.move(max(0, x), max(0, y))
+        self.hazard_dialog.show()
+        self.hazard_dialog.raise_()
+        self.hazard_dialog.activateWindow()
 
     def init_left_panel(self):
         """1. 좌측 패널 (상단: 카메라 / 하단: 원격 조종)"""
