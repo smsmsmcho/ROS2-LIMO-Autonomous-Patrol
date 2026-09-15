@@ -1,10 +1,21 @@
+import math
+import os
 import sys
 import time
+from pathlib import Path
 
+import PyQt5
+
+# OpenCV(cv2)가 PyQt5의 Qt 플랫폼 플러그인을 오염시키는 현상 방지
+_pyqt_plugins = os.path.join(os.path.dirname(PyQt5.__file__), "Qt5", "plugins")
+if os.path.exists(_pyqt_plugins):
+    os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = _pyqt_plugins
+
+import cv2
 import rclpy
 import yaml
 from cv_bridge import CvBridge
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QApplication
 from rclpy.node import Node
@@ -12,6 +23,7 @@ from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Bool, Int32, String
 from std_srvs.srv import Trigger
+from tf2_ros import Buffer, TransformException, TransformListener
 
 from ros2run_gui.main import MainWindow
 from ros2run_gui.ros_workers.handler_control import ControlHandler
@@ -54,6 +66,7 @@ class MainROSNode(Node):
         self.check_timer = None
 
         self.camera_error_logged = False
+        self._latest_cv_frame = None
 
         self.visual_handler = VisualHandler(self.ui)
         self.status_handler = StatusHandler(self.ui)
@@ -117,6 +130,19 @@ class MainROSNode(Node):
             Bool, "/fire_detected", self.fire_detected_callback, 10
         )
         self.ui.btn_clear_fire.clicked.connect(self.handle_fire_cleared)
+
+        # TF 버퍼 및 리스너 (현재 위치 조회용)
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+
+        # AMCL 포즈 백업 서브스크립션
+        self._latest_amcl_pose = None
+        self.create_subscription(
+            PoseWithCovarianceStamped,
+            "/amcl_pose",
+            self._amcl_pose_callback,
+            10,
+        )
 
     def handle_remote_mode_toggle(self, checked):
         if checked:
@@ -441,6 +467,7 @@ class MainROSNode(Node):
                 return
         try:
             frame = self.bridge.compressed_imgmsg_to_cv2(msg, desired_encoding="bgr8")
+            self._latest_cv_frame = frame
             self.visual_handler.update_camera_frame(frame)
         except Exception as e:
             self.get_logger().error(f"cv_bridge conversion failed: {e}")
@@ -624,6 +651,185 @@ class MainROSNode(Node):
             self.logging_handler.append_log(
                 f"[오류] 미션 재개 명령 전달 중 통신 에러: {e!s}"
             )
+
+    def _amcl_pose_callback(self, msg: PoseWithCovarianceStamped):
+        self._latest_amcl_pose = msg
+
+    def handle_record_waypoint(self):
+        """카메라 뷰 하단 버튼 클릭 시 현재 로봇 위치를 recorded_waypoints.yaml에 기록"""
+        x, y, yaw = None, None, None
+
+        # 1. TF 룩업 시도 (map -> base_link 또는 base_footprint)
+        for target_frame in ["base_link", "base_footprint"]:
+            try:
+                transform = self.tf_buffer.lookup_transform(
+                    "map",
+                    target_frame,
+                    rclpy.time.Time(),
+                    timeout=rclpy.duration.Duration(seconds=0.5),
+                )
+                t = transform.transform.translation
+                q = transform.transform.rotation
+                x = round(float(t.x), 3)
+                y = round(float(t.y), 3)
+                yaw = round(
+                    float(
+                        math.atan2(
+                            2.0 * (q.w * q.z + q.x * q.y),
+                            1.0 - 2.0 * (q.y * q.y + q.z * q.z),
+                        )
+                    ),
+                    3,
+                )
+                break
+            except TransformException:
+                continue
+
+        # 2. TF 실패 시 AMCL 포즈 캐시 fallback
+        if x is None and self._latest_amcl_pose is not None:
+            p = self._latest_amcl_pose.pose.pose.position
+            q = self._latest_amcl_pose.pose.pose.orientation
+            x = round(float(p.x), 3)
+            y = round(float(p.y), 3)
+            yaw = round(
+                float(
+                    math.atan2(
+                        2.0 * (q.w * q.z + q.x * q.y),
+                        1.0 - 2.0 * (q.y * q.y + q.z * q.z),
+                    )
+                ),
+                3,
+            )
+
+        # 3. 위치 획득 실패 처리
+        if x is None:
+            self.logging_handler.append_log(
+                "❌ [위치 획득 실패] TF(map->base_link) 및 /amcl_pose를 찾을 수 없습니다."
+            )
+            self.get_logger().warn("웨이포인트 기록 실패: 로봇 현재 위치 획득 불가")
+            return
+
+        # 4. YAML 파일 경로 결정 및 읽기/생성
+        yaml_path = self._get_recorded_waypoints_path()
+        try:
+            data = {}
+            if yaml_path.exists():
+                with open(yaml_path, "r", encoding="utf-8") as f:
+                    content = yaml.safe_load(f)
+                    if isinstance(content, dict):
+                        data = content
+
+            if "frame_id" not in data:
+                data["frame_id"] = "map"
+            if "waypoints" not in data or not isinstance(data["waypoints"], list):
+                data["waypoints"] = []
+
+            # 자동 넘버링 (Inspection 1, Inspection 2, ...)
+            existing_count = len(data["waypoints"])
+            wp_name = f"Inspection {existing_count + 1}"
+            safe_name = wp_name.replace(" ", "_")
+
+            # 사진 저장 (inspection_logs/waypoint_images/ 폴더 분리)
+            rel_image_path = ""
+            if self._latest_cv_frame is not None:
+                img_dir = self._get_waypoint_images_dir()
+                img_path = img_dir / f"{safe_name}.jpg"
+                if cv2.imwrite(str(img_path), self._latest_cv_frame):
+                    rel_image_path = f"inspection_logs/waypoint_images/{safe_name}.jpg"
+
+            new_wp = {
+                "name": wp_name,
+                "x": x,
+                "y": y,
+                "yaw": yaw,
+                "task_type": "FACILITY_INSPECTION",
+                "task_param": 0.0,
+                "target_objects": [],
+                "image": rel_image_path,
+            }
+            data["waypoints"].append(new_wp)
+
+            yaml_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(yaml_path, "w", encoding="utf-8") as f:
+                yaml.dump(data, f, allow_unicode=True, sort_keys=False)
+
+            img_info = f", 사진={safe_name}.jpg" if rel_image_path else ""
+            log_msg = f"📍 [경유점 기록 완료] {wp_name}: (x={x}, y={y}, yaw={yaw}{img_info}) -> {yaml_path.name}"
+            self.logging_handler.append_log(log_msg)
+            self.get_logger().info(log_msg)
+
+            # 버튼 시각적 피드백
+            self.ui.btn_record_waypoint.setText(
+                f"✅ {wp_name} 기록 완료! (x={x}, y={y})"
+            )
+            self.ui.btn_record_waypoint.setStyleSheet("""
+                QPushButton {
+                    background-color: #2E7D32;
+                    color: white;
+                    font-size: 16px;
+                    font-weight: bold;
+                    border-radius: 8px;
+                    padding: 10px;
+                    border: 2px solid #1B5E20;
+                }
+            """)
+            QTimer.singleShot(1800, self._restore_record_button_style)
+
+        except Exception as e:
+            err_msg = f"❌ [파일 저장 실패] {yaml_path}: {e}"
+            self.logging_handler.append_log(err_msg)
+            self.get_logger().error(err_msg)
+
+    def _restore_record_button_style(self):
+        """웨이포인트 기록 버튼 기본 스타일 복구"""
+        self.ui.btn_record_waypoint.setText("📍 현재 위치 경유점 기록 (Inspection WP)")
+        self.ui.btn_record_waypoint.setStyleSheet("""
+            QPushButton {
+                background-color: #1976D2;
+                color: white;
+                font-size: 16px;
+                font-weight: bold;
+                border-radius: 8px;
+                padding: 10px;
+                border: 2px solid #1565C0;
+            }
+            QPushButton:hover {
+                background-color: #2196F3;
+            }
+            QPushButton:pressed {
+                background-color: #0D47A1;
+            }
+        """)
+
+    def _get_recorded_waypoints_path(self) -> Path:
+        """저장 대상 recorded_waypoints.yaml 경로 탐색"""
+        try:
+            current_file = Path(__file__).resolve()
+            # main_node.py -> ros2run_gui -> src -> workspace_root
+            ws_root = current_file.parents[3]
+            target_dir = ws_root / "src" / "ros2run_patrol" / "waypoints"
+            if target_dir.exists():
+                return target_dir / "recorded_waypoints.yaml"
+        except Exception:
+            pass
+
+        return Path("recorded_waypoints.yaml")
+
+    def _get_waypoint_images_dir(self) -> Path:
+        """inspection_logs/waypoint_images 디렉터리 경로 반환 및 생성"""
+        try:
+            current_file = Path(__file__).resolve()
+            # main_node.py -> ros2run_gui -> src -> workspace_root
+            ws_root = current_file.parents[3]
+            img_dir = ws_root / "inspection_logs" / "waypoint_images"
+            img_dir.mkdir(parents=True, exist_ok=True)
+            return img_dir
+        except Exception:
+            pass
+
+        img_dir = Path("inspection_logs/waypoint_images")
+        img_dir.mkdir(parents=True, exist_ok=True)
+        return img_dir
 
 
 def main(args=None):

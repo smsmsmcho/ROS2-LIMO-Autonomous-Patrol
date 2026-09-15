@@ -19,6 +19,10 @@ class ControlHandler:
         self.ui.sig_remote_mode.connect(self.ros_node.request_remote_control)
         self.ui.sig_cmd_vel.connect(self.ros_node.publish_cmd_vel)
         self.ui.btn_remote_mode.toggled.connect(self.ros_node.handle_remote_mode_toggle)
+        if hasattr(self.ui, "btn_record_waypoint"):
+            self.ui.btn_record_waypoint.clicked.connect(
+                self.ros_node.handle_record_waypoint
+            )
 
     def setup_routes_from_yaml(self, yaml_data):
         if not yaml_data or "trajectories" not in yaml_data:
