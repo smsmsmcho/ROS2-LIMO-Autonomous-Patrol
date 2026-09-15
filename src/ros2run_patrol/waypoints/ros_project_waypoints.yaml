@@ -371,7 +371,6 @@ trajectories:
         "Inspection 11", # 코드랩 소화기 인식 실패?
         "Inspection 12", # 휴지통 2개
         "Waypoint 10_11",
-        "Return 1 (Classroom entrance)",
         "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
@@ -384,7 +383,6 @@ trajectories:
         "Inspection 5", # 강의실 오른쪽 업체 복도 소화기 1
         "Inspection 6", # 강의실 오른쪽 업체 복도 소화기 2
         "Waypoint 10_11",
-        "Return 1 (Classroom entrance)",
         "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
@@ -399,7 +397,6 @@ trajectories:
         # "Inspection 9", # 창문... 인식이 안됨
         "Inspection 10", # 휴게실 입구 안쪽 소화기
         "Waypoint 10_11",
-        "Return 1 (Classroom entrance)",
         "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
