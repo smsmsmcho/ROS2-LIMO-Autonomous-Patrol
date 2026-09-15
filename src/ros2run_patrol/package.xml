@@ -12,6 +12,7 @@
   <depend>std_srvs</depend>
   <depend>nav2_msgs</depend>
   <depend>ros2run_interfaces</depend>
+  <depend>dl_ros2_msgs</depend>
   <depend>cv_bridge</depend>
   <depend>sensor_msgs</depend>
   <exec_depend>action_msgs</exec_depend>

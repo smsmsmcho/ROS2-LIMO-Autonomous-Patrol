@@ -342,18 +342,14 @@ class PatrolManager(Node):
                     )
                     break
 
-                # 2. 태스크 자체 실패 (이상 감지 등) -> 인덱스 유지 및 일시정지
+                # 2. 태스크 자체 실패 (이상 감지 등) -> 사진/로그 기록 후 계속 주행 (Log & Continue)
                 if not task_success:
                     self.get_logger().warn(
-                        f"[PATROL] 지점 '{wp.id}' 이상 감지/비상 중단 -> 순찰 일시정지(PAUSED) 및 원격제어 대기 (HAZARD_DETECTED)"
+                        f"[PATROL] 지점 '{wp.id}' 시설물 이상 감지! 사진/로그 기록 완료. 온라인 통지 후 다음 경유지로 계속 주행"
                     )
-                    self._stop_requested = True
-                    self._set_state(
-                        PatrolState.PAUSED, event=PatrolEvent.HAZARD_DETECTED
-                    )
-                    break
+                    self._publish_status(event=PatrolEvent.HAZARD_DETECTED)
 
-                # 3. 태스크 정상 완료 시에만 다음 경유지로 인덱스 전진
+                # 3. 다음 경유지로 인덱스 전진
                 has_next = self.route.advance()
                 if not has_next:
                     self.get_logger().info("[PATROL] 모든 지점 이동 완료!")

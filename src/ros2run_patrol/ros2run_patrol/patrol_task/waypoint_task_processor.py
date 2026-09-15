@@ -23,8 +23,13 @@ from .inspection_logger import InspectionLogger
 class WaypointTaskProcessor:
     """경유지 세부 태스크 구체 로직 수행기"""
 
-    def __init__(self, logger_callback: Callable[[str], None] | None = None):
+    def __init__(
+        self,
+        logger_callback: Callable[[str], None] | None = None,
+        hmi_callback: Callable[[str], None] | None = None,
+    ):
         self._log = logger_callback if logger_callback else print
+        self._hmi = hmi_callback
         self.inspection_logger = InspectionLogger()
         self.image_save_dir = Path("inspection_logs/images")
         self.image_save_dir.mkdir(parents=True, exist_ok=True)
@@ -34,6 +39,7 @@ class WaypointTaskProcessor:
         wp_id: str,
         task_type: int,
         latest_image_supplier: Callable[[], np.ndarray | None],
+        latest_boxes_supplier: Callable[[], list] | None = None,
         wait_sec: float = 0.0,
         target_objects: list[str] | None = None,
     ) -> tuple[bool, str]:
@@ -48,6 +54,7 @@ class WaypointTaskProcessor:
             return self.execute_facility_inspection(
                 wp_id=wp_id,
                 latest_image_supplier=latest_image_supplier,
+                latest_boxes_supplier=latest_boxes_supplier,
                 wait_sec=wait_sec,
                 target_objects=target_objects,
             )
@@ -65,37 +72,143 @@ class WaypointTaskProcessor:
         self,
         wp_id: str,
         latest_image_supplier: Callable[[], np.ndarray | None],
+        latest_boxes_supplier: Callable[[], list] | None = None,
         wait_sec: float = 0.0,
         target_objects: list[str] | None = None,
     ) -> tuple[bool, str]:
         """
         시설물 점검:
-        - 비전 영상 캡처 및 타깃 객체(target_objects) 점검
-        - 점검 결과 정상 시 success=True, 이상 감지 시 success=False 반환
-        - wait_sec > 0 이면 지정 시간 대기, wait_sec <= 0 이면 작업 소요 시간만 소요 후 즉시 반환
+        - 비전 영상 캡처 및 타깃 객체(target_objects) 다수결 판정 수행
+        - 복수 수량 요구(예: 2개) 및 깜빡임(Flickering) 필터링 지원
+        - 점검 결과 정상 시 success=True, 이상 감지/미검출 시 success=False 반환
         """
         self._log(
-            f"경유지 '{wp_id}' 시설물 점검 시작 (대기 설정: {wait_sec:.1f}초, 대상: {target_objects})"
+            f"경유지 '{wp_id}' 시설물 점검 시작 (관측 대기: {wait_sec:.1f}초, 대상: {target_objects})"
         )
+
+        # 1. 대상 객체 정규화 및 요구 수량 카운트 구성 (공백 '_' 치환 대응)
+        norm_targets: list[str] = []
+        if target_objects:
+            norm_targets = [
+                str(obj).strip().replace(" ", "_")
+                for obj in target_objects
+                if str(obj).strip()
+            ]
+
+        expected_counts: dict[str, int] = {}
+        for target in norm_targets:
+            expected_counts[target] = expected_counts.get(target, 0) + 1
 
         is_facility_normal: bool = True
         initial_frame = latest_image_supplier()
+        inspection_details: list[str] = []
+
+        # 2. 시설물 점검 안내 음성 출력 및 시간 윈도우 다수결 샘플링 수행
+        if self._hmi:
+            self._hmi("시설물 점검을 시작합니다.")
+
+        if expected_counts and latest_boxes_supplier is not None:
+            observation_sec = max(wait_sec, 1.0)
+            sample_interval = 0.05
+            total_samples = max(1, int(observation_sec / sample_interval))
+
+            satisfied_samples = 0
+            max_detected_counts: dict[str, int] = {k: 0 for k in expected_counts}
+            open_lock_detected_count = 0
+
+            self._log(
+                f"[{wp_id}] 관측 샘플링 개시 ({observation_sec:.1f}초 동안 총 {total_samples}회, 요구수량: {expected_counts})"
+            )
+
+            for _ in range(total_samples):
+                boxes = latest_boxes_supplier() or []
+                sample_counts: dict[str, int] = {}
+
+                for b in boxes:
+                    cls_name = getattr(b, "class_name", "").strip().replace(" ", "_")
+                    prob = float(getattr(b, "probability", 0.0))
+
+                    if prob >= 0.5:
+                        sample_counts[cls_name] = sample_counts.get(cls_name, 0) + 1
+                        if cls_name == "locks_OPEN":
+                            open_lock_detected_count += 1
+
+                # 각 클래스별 최대 동시 검출 개수 갱신
+                for target_cls in expected_counts:
+                    detected_cnt = sample_counts.get(target_cls, 0)
+                    max_detected_counts[target_cls] = max(
+                        max_detected_counts[target_cls], detected_cnt
+                    )
+
+                # 이번 샘플에서 모든 요구 객체 수량 충족 여부
+                all_satisfied = True
+                for target_cls, req_cnt in expected_counts.items():
+                    if sample_counts.get(target_cls, 0) < req_cnt:
+                        all_satisfied = False
+                        break
+
+                if all_satisfied:
+                    satisfied_samples += 1
+
+                time.sleep(sample_interval)
+
+            # 다수결 판정 분석
+            hit_ratio = satisfied_samples / total_samples
+            self._log(
+                f"[{wp_id}] 샘플링 완료: 전체 충족 {satisfied_samples}/{total_samples}회 ({hit_ratio * 100:.1f}%), 최대 동시검출={max_detected_counts}"
+            )
+
+            # 판정 기준:
+            # - 복수 요구(최대 수량 >= 2)인 경우: 최대 동시검출 수량 만족 + 동시충족 비율 20% 이상 또는 단일 검출 비율 30% 이상
+            # - 단일 요구인 경우: 동시충족 비율 25% 이상
+            has_multi_demand = any(cnt >= 2 for cnt in expected_counts.values())
+            min_ratio_thresh = 0.20 if has_multi_demand else 0.25
+
+            for target_cls, req_cnt in expected_counts.items():
+                max_seen = max_detected_counts.get(target_cls, 0)
+                if max_seen < req_cnt or hit_ratio < min_ratio_thresh:
+                    is_facility_normal = False
+                    inspection_details.append(
+                        f"[{target_cls}] 요구 {req_cnt}개 중 최대 {max_seen}개 검출 (비율: {hit_ratio * 100:.1f}%)"
+                    )
+                else:
+                    inspection_details.append(
+                        f"[{target_cls}] 정상 확인 (요구 {req_cnt}개, 최대 {max_seen}개, 비율: {hit_ratio * 100:.1f}%)"
+                    )
+
+            # 잠금장치 열림(locks_OPEN) 이상 감지 체크
+            if open_lock_detected_count > int(total_samples * 0.2):
+                is_facility_normal = False
+                inspection_details.append(
+                    f"🚨 [경고] 잠금장치 열림(locks_OPEN) 감지됨 ({open_lock_detected_count}/{total_samples}회)"
+                )
+        else:
+            # target_objects가 없거나 BoundingBoxes 공급자가 없는 경우 대기 시간 소요
+            if wait_sec > 0.0:
+                self._log(
+                    f"경유지 '{wp_id}' 단순 대기 시간({wait_sec:.1f}초) 대기 중..."
+                )
+                time.sleep(wait_sec)
+            inspection_details.append("지정된 대상 객체 없음(단순 통과/촬영)")
+
+        # 3. 사진 저장 및 로그 기록
+        final_frame = latest_image_supplier()
         common_image_path = self.save_inspection_record(
-            wp_id, True, is_facility_normal, initial_frame
+            wp_id, True, is_facility_normal, final_frame
         )
 
-        # 대기 시간 처리: wait_sec > 0 일 때만 추가 대기
-        if wait_sec > 0.0:
-            self._log(f"경유지 '{wp_id}' 지정 대기 시간({wait_sec:.1f}초) 대기 중...")
-            time.sleep(wait_sec)
-
+        detail_str = " | ".join(inspection_details)
         if is_facility_normal:
-            msg = f"경유지 '{wp_id}' 시설물 점검 완료 -> 다음 경유지 이동 개시 (사진 저장: {common_image_path})"
-            self._log(f"✅ {msg}")
+            if self._hmi:
+                self._hmi("시설물 점검이 완료되었습니다.")
+            msg = f"경유지 '{wp_id}' 시설물 점검 정상 완료 -> ({detail_str}) (사진: {common_image_path})"
+            self._log(f"[점검성공] {msg}")
             return True, msg
         else:
-            msg = f"🚨 경유지 '{wp_id}' 시설물 이상 확인 -> 원격제어 대기 전환 (사진 저장: {common_image_path})"
-            self._log(msg)
+            if self._hmi:
+                self._hmi("시설물 이상이 감지되었습니다.")
+            msg = f"경유지 '{wp_id}' 시설물 이상/미검출 확인 -> ({detail_str}) (사진: {common_image_path})"
+            self._log(f"[점검이상] {msg}")
             return False, msg
 
     def save_inspection_record(

@@ -15,8 +15,13 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
+
+try:
+    from dl_ros2_msgs.msg import BoundingBoxes
+except ImportError:
+    BoundingBoxes = None
 
 from ros2run_interfaces.srv import WaypointTask
 
@@ -35,11 +40,13 @@ class PatrolTaskNode(Node):
 
         # 세부 태스크 처리기 (의존성 주입)
         self.task_processor = WaypointTaskProcessor(
-            logger_callback=self.get_logger().info
+            logger_callback=self.get_logger().info,
+            hmi_callback=self._publish_tts,
         )
 
         # 센서 데이터 상태 관리
-        self.latest_image_msg = None
+        self.latest_yolo_image_msg: CompressedImage | None = None
+        self.latest_boxes_msg = None
 
         # 센서 서브스크라이버 QoS 설정
         sensor_qos = QoSProfile(
@@ -49,13 +56,31 @@ class PatrolTaskNode(Node):
             depth=1,
         )
 
+        # 1. YOLO 디버그 이미지 단일 구독
         self.create_subscription(
-            Image,
-            "/camera/image_raw",
-            self._image_callback,
+            CompressedImage,
+            "/yolo_image/compressed",
+            self._yolo_image_callback,
             sensor_qos,
             callback_group=self.cb_group,
         )
+
+        # 2. YOLO BoundingBoxes 토픽 구독
+        if BoundingBoxes is not None:
+            self.create_subscription(
+                BoundingBoxes,
+                "/yolo_bounding_boxes",
+                self._boxes_callback,
+                10,
+                callback_group=self.cb_group,
+            )
+            self.get_logger().info(
+                "YOLO BoundingBoxes 토픽 구독 활성화 (/yolo_bounding_boxes)"
+            )
+        else:
+            self.get_logger().warn(
+                "dl_ros2_msgs 모듈 부재로 BoundingBoxes 구독이 비활성화되었습니다."
+            )
 
         # HMI 명령 퍼블리셔 (/hmi/command 로 TTS 도착 멘트 발송)
         self.hmi_pub = self.create_publisher(String, "/hmi/command", 10)
@@ -70,32 +95,42 @@ class PatrolTaskNode(Node):
 
         self.get_logger().info("PatrolTaskNode가 성공적으로 기동되었습니다.")
 
-    def _image_callback(self, msg: Image):
-        # 이동 중 연산 자원 보호: 30FPS 실시간 변환을 지양하고 원시 메시지 참조만 가볍게 저장
-        self.latest_image_msg = msg
+    def _yolo_image_callback(self, msg: CompressedImage):
+        self.latest_yolo_image_msg = msg
+
+    def _boxes_callback(self, msg):
+        self.latest_boxes_msg = msg
+
+    def _get_latest_boxes(self) -> list:
+        """최신 BoundingBoxes 메시지 내 박스 객체 목록 반환"""
+        if self.latest_boxes_msg is None:
+            return []
+        return list(getattr(self.latest_boxes_msg, "bounding_boxes", []))
 
     def _get_latest_image(self) -> np.ndarray | None:
         """점검/촬영 필요 시점에만 온디맨드(On-Demand)로 변환 처리"""
-        if self.latest_image_msg is None:
-            return None
-        try:
-            return self.bridge.imgmsg_to_cv2(
-                self.latest_image_msg, desired_encoding="bgr8"
-            )
-        except Exception as e:
-            self.get_logger().error(f"온디맨드 이미지 변환 실패: {e}")
-            return None
+        if self.latest_yolo_image_msg is not None:
+            try:
+                return self.bridge.compressed_imgmsg_to_cv2(
+                    self.latest_yolo_image_msg, "bgr8"
+                )
+            except Exception as e:
+                self.get_logger().warn(f"YOLO 압축 이미지 변환 예외: {e}")
+        return None
+
+    def _publish_tts(self, text: str):
+        """TTS 명령을 /hmi/command 로 전송"""
+        msg = String()
+        msg.data = f"TTS:{text}"
+        self.hmi_pub.publish(msg)
 
     def _publish_arrival_tts(self, wp_id: str):
-        """경유지 도착 음성 안내 TTS 명령을 /hmi/command 로 전송 (괄호 및 보조 설명 제거)"""
-        clean_name = re.sub(r"\(.*?\)", "", wp_id).strip()
-        tts_cmd = f"TTS:{clean_name} 경유지에 도착했습니다."
-        self.get_logger().info(
-            f"[PATROL_TASK] /hmi/command 로 도착 TTS 전달: '{tts_cmd}' (원본: '{wp_id}')"
-        )
-        msg = String()
-        msg.data = tts_cmd
-        self.hmi_pub.publish(msg)
+        """경유지 도착 음성 안내 TTS 명령을 /hmi/command 로 전송 (오프라인 표준 멘트 우선)"""
+        if "Inspection" in wp_id:
+            self._publish_tts("점검 경유지에 도착했습니다.")
+        else:
+            clean_name = re.sub(r"\(.*?\)", "", wp_id).strip()
+            self._publish_tts(f"{clean_name} 경유지에 도착했습니다.")
 
     def handle_execute_waypoint_task(self, request, response) -> WaypointTask.Response:
         wp_id = request.waypoint_id
@@ -120,6 +155,7 @@ class PatrolTaskNode(Node):
             wp_id=wp_id,
             task_type=task_type,
             latest_image_supplier=self._get_latest_image,
+            latest_boxes_supplier=self._get_latest_boxes,
             wait_sec=wait_duration,
             target_objects=target_objects,
         )
