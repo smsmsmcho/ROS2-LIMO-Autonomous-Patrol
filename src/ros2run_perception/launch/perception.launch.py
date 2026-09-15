@@ -1,6 +1,7 @@
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 
 def generate_launch_description():
@@ -11,16 +12,20 @@ def generate_launch_description():
         description="시뮬레이션(Gazebo) 클록 사용 여부",
     )
 
-    declare_invert_rotation_cmd = DeclareLaunchArgument(
-        "invert_rotation",
-        default_value="false",
-        description="P제어 회전 조향 방향 반전 여부",
-    )
-
     use_sim_time = LaunchConfiguration("use_sim_time")
+
+    yolo_detection_node = Node(
+        package="ros2run_perception",
+        executable="yolo_detection_node",
+        name="yolo_object_detection_node",
+        output="screen",
+        parameters=[
+            {"use_sim_time": use_sim_time},
+        ],
+    )
 
     ld = LaunchDescription()
     ld.add_action(declare_use_sim_time_cmd)
-    ld.add_action(declare_invert_rotation_cmd)
+    ld.add_action(yolo_detection_node)
 
     return ld
