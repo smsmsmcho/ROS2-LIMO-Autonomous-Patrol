@@ -137,7 +137,7 @@ waypoints:
     y: 3.072
     yaw: -1.611
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 좌측 복도 소화기
@@ -146,7 +146,7 @@ waypoints:
     y: 0.991
     yaw: 1.592
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 코드랩 입구 소화기
@@ -155,7 +155,7 @@ waypoints:
     y: 0.77
     yaw: 1.557
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 휴게실 복도 소화기
@@ -164,7 +164,7 @@ waypoints:
     y: 0.157
     yaw: -1.542
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 강의실 오른쪽 업체 복도 소화기 1
@@ -173,7 +173,7 @@ waypoints:
     y: -0.208
     yaw: -1.635
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 강의실 오른쪽 업체 복도 소화기 2
@@ -182,7 +182,7 @@ waypoints:
     y: 0.054
     yaw: 1.488
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 엘레베이터 건너편 업체 정문 옆 소화기 2개
@@ -191,7 +191,7 @@ waypoints:
     y: -10.672
     yaw: -1.568
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher", "fire extinguisher"]
 
   # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
@@ -200,7 +200,7 @@ waypoints:
     y: -10.672
     yaw: -1.632
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 남자 화장실, 휴게실 방향 복도 창문
@@ -209,8 +209,14 @@ waypoints:
     y: -10.764
     yaw: 0.022
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["window", "window"]
+
+  # Inspection 9 에서 체크하고 주행 실패가 발생해서 중간 경유점 추가
+  - name: Waypoint 9_10
+    x: -20.922
+    y: 0.157
+    yaw: -1.542
 
   # 휴게실 내부 소화기
   - name: Inspection 10
@@ -218,7 +224,7 @@ waypoints:
     y: -1.909
     yaw: 1.896
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 코드랩 내부 소화기
@@ -227,7 +233,7 @@ waypoints:
     y: -6.123
     yaw: -1.605
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["fire extinguisher"]
 
   # 코드랩 내부 정수기 아래 휴지통 2개
@@ -236,7 +242,7 @@ waypoints:
     y: -1.024
     yaw: -1.695
     task_type: FACILITY_INSPECTION
-    task_param: 5.0
+    task_param: 8.0
     target_objects: ["trash_bin", "trash_bin"]
 
 trajectories:
@@ -253,6 +259,7 @@ trajectories:
         "Inspection 7",
         "Inspection 8",
         "Inspection 9",
+        "Waypoint 9_10",
         "Inspection 10",
         "Inspection 11",
         "Inspection 12",

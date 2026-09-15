@@ -15,6 +15,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
+from geometry_msgs.msg import Twist
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
 
@@ -85,6 +86,9 @@ class PatrolTaskNode(Node):
         # HMI 명령 퍼블리셔 (/hmi/command 로 TTS 도착 멘트 발송)
         self.hmi_pub = self.create_publisher(String, "/hmi/command", 10)
 
+        # 모터 제어 퍼블리셔 (/cmd_vel 로 시설물 중앙 정렬 회전 명령 발송)
+        self.cmd_vel_pub = self.create_publisher(Twist, "/cmd_vel", 10)
+
         # WaypointTask 서비스 서버
         self.task_service = self.create_service(
             WaypointTask,
@@ -118,6 +122,13 @@ class PatrolTaskNode(Node):
                 self.get_logger().warn(f"YOLO 압축 이미지 변환 예외: {e}")
         return None
 
+    def _publish_cmd_vel(self, linear_x: float, angular_z: float):
+        """모터 회전/정지 제어 명령 전송 (/cmd_vel)"""
+        twist = Twist()
+        twist.linear.x = float(linear_x)
+        twist.angular.z = float(angular_z)
+        self.cmd_vel_pub.publish(twist)
+
     def _publish_tts(self, text: str):
         """TTS 명령을 /hmi/command 로 전송"""
         msg = String()
@@ -150,7 +161,7 @@ class PatrolTaskNode(Node):
         # 센서 데이터 획득 및 경유지 도착 음성 TTS 명령 발송
         self._publish_arrival_tts(wp_id)
 
-        # 비즈니스 로직을 WaypointTaskProcessor로 위임
+        # 비즈니스 로직을 WaypointTaskProcessor로 위임 (모터 제어 콜백 포함)
         success, message = self.task_processor.process_task(
             wp_id=wp_id,
             task_type=task_type,
@@ -158,6 +169,7 @@ class PatrolTaskNode(Node):
             latest_boxes_supplier=self._get_latest_boxes,
             wait_sec=wait_duration,
             target_objects=target_objects,
+            cmd_vel_publisher=self._publish_cmd_vel,
         )
 
         response.success = success

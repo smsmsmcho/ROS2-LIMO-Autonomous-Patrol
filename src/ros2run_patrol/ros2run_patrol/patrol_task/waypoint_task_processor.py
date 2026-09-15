@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from ..patrol_types import WaypointTaskType
+from .facility_alignment_controller import FacilityAlignmentController
 from .inspection_logger import InspectionLogger
 
 
@@ -31,6 +32,7 @@ class WaypointTaskProcessor:
         self._log = logger_callback if logger_callback else print
         self._hmi = hmi_callback
         self.inspection_logger = InspectionLogger()
+        self.alignment_controller = FacilityAlignmentController(logger=self._log)
         self.image_save_dir = Path("inspection_logs/images")
         self.image_save_dir.mkdir(parents=True, exist_ok=True)
 
