@@ -19,8 +19,8 @@ class FacilityAlignmentController:
         tolerance_px: float = 40.0,
         max_rot_speed: float = 0.30,
         min_rot_speed: float = 0.08,
-        scan_speed: float = 0.28,
-        max_scan_angle_rad: float = 0.70,  # 약 40도 스캔
+        scan_speed: float = 0.40,
+        max_scan_angle_rad: float = 1.05,  # 약 60도 스캔
         logger: Callable[[str], None] | None = None,
     ):
         self.kp = kp
@@ -93,12 +93,12 @@ class FacilityAlignmentController:
         latest_boxes_supplier: Callable[[], list],
         cmd_vel_func: Callable[[float, float], None],
         target_classes: set[str],
-        timeout_sec: float = 4.0,
+        timeout_sec: float = 12.5,
     ) -> bool:
         """
         시설물 중앙 조준 전체 시퀀스 실행:
         1. 현재 시야에 타깃이 보이면 즉시 P제어 중앙 정렬.
-        2. 타깃 미보유 시 좌우 ±45도 범위 내에서 스캔 회전 수행하며 포착 즉시 조준 전환.
+        2. 타깃 미보유 시 좌우 제한 각도(약 ±60도) 범위 내에서 스캔 회전 수행하며 포착 즉시 조준 전환.
         3. 정렬 완료 혹은 타임아웃 시 모터 완전 정지 보장.
         """
         if not target_classes or latest_boxes_supplier is None or cmd_vel_func is None:
@@ -112,7 +112,7 @@ class FacilityAlignmentController:
         aligned = False
         target_spotted = False
 
-        # 스캔 단일 방향(약 40도) 회전에 필요한 시간 계산 (0.70 rad / 0.28 rad/s = 2.5초)
+        # 스캔 단일 방향(약 60도) 회전에 필요한 시간 계산 (1.05 rad / 0.40 rad/s = 2.625초)
         scan_step_time = self.max_scan_angle_rad / self.scan_speed
 
         # -------------------------------------------------------------
@@ -127,11 +127,11 @@ class FacilityAlignmentController:
             )
 
         # -------------------------------------------------------------
-        # 2단계: 미포착 시 좌우 제한 각도(±40도) 스캔
+        # 2단계: 미포착 시 좌우 스캔 (좌 60도 -> 우 120도 -> 원점 복귀 60도)
         # -------------------------------------------------------------
         if not target_spotted:
-            # (2-1) 좌측 40도 회전 스캔 (+angular_z)
-            self._log("[VisualAlign] 타깃 미인식 -> 좌측 40도 스캔 시작")
+            # (2-1) 좌측 60도 회전 스캔 (+angular_z)
+            self._log("[VisualAlign] 타깃 미인식 -> 좌측 60도 스캔 시작")
             scan_left_start = time.time()
             while (time.time() - scan_left_start) < scan_step_time and (
                 time.time() - start_time
@@ -147,9 +147,9 @@ class FacilityAlignmentController:
                 cmd_vel_func(0.0, self.scan_speed)
                 time.sleep(0.05)
 
-            # (2-2) 좌측 미발견 시 우측 80도 반대 회전 스캔 (-angular_z)
+            # (2-2) 좌측 미발견 시 우측 120도 반대 회전 스캔 (-angular_z)
             if not target_spotted and (time.time() - start_time) < timeout_sec:
-                self._log("[VisualAlign] 좌측 미발견 -> 우측 80도 반대 스캔 시작")
+                self._log("[VisualAlign] 좌측 미발견 -> 우측 120도 반대 스캔 시작")
                 scan_right_start = time.time()
                 while (time.time() - scan_right_start) < (scan_step_time * 2.0) and (
                     time.time() - start_time
@@ -163,6 +163,16 @@ class FacilityAlignmentController:
                         )
                         break
                     cmd_vel_func(0.0, -self.scan_speed)
+                    time.sleep(0.05)
+
+            # (2-3) 미발견 시 원래 도착 헤딩(중앙)으로 복귀 (+angular_z)
+            if not target_spotted and (time.time() - start_time) < timeout_sec:
+                self._log("[VisualAlign] 시설물 미발견 -> 원래 헤딩(0점)으로 복귀")
+                scan_return_start = time.time()
+                while (time.time() - scan_return_start) < scan_step_time and (
+                    time.time() - start_time
+                ) < timeout_sec:
+                    cmd_vel_func(0.0, self.scan_speed)
                     time.sleep(0.05)
 
         # -------------------------------------------------------------

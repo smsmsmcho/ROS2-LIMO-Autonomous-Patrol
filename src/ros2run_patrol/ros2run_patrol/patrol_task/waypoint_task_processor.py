@@ -122,12 +122,12 @@ class WaypointTaskProcessor:
                 latest_boxes_supplier=latest_boxes_supplier,
                 cmd_vel_func=cmd_vel_publisher,
                 target_classes=target_classes,
-                timeout_sec=4.0,
+                timeout_sec=12.5,
             )
 
         if expected_counts and latest_boxes_supplier is not None:
-            # 본 관측 샘플링: 마지막 멘트 재생 시간(약 2.5초)을 제외한 나머지 시간 동안 관측 수행
-            observation_sec = max(wait_sec - 2.5, 3.0)
+            # 본 관측 샘플링: 마지막 멘트 재생 시간(약 1.0초)을 제외한 나머지 시간 동안 관측 수행
+            observation_sec = max(wait_sec - 1.0, 3.0)
             sample_interval = 0.2  # 200ms 간격 (약 20~25회 샘플링)
             total_samples = max(1, int(observation_sec / sample_interval))
 
@@ -205,14 +205,14 @@ class WaypointTaskProcessor:
                 self._hmi("시설물 점검이 완료되었습니다.")
             msg = f"경유지 '{wp_id}' 시설물 점검 정상 완료 -> ({detail_str}) (사진: {common_image_path})"
             self._log(f"[점검성공] {msg}")
-            time.sleep(2.5)  # 안내 음성 재생 완료 대기 (조기 이동 방지)
+            time.sleep(1.0)  # 안내 음성 재생 대기 시간 단축 (2.5 -> 1.0초)
             return True, msg
         else:
             if self._hmi:
                 self._hmi("시설물 이상이 감지되었습니다.")
             msg = f"경유지 '{wp_id}' 시설물 이상/미검출 확인 -> ({detail_str}) (사진: {common_image_path})"
             self._log(f"[점검이상] {msg}")
-            time.sleep(2.5)  # 안내 음성 재생 완료 대기 (조기 이동 방지)
+            time.sleep(1.0)  # 안내 음성 재생 대기 시간 단축 (2.5 -> 1.0초)
             return False, msg
 
     def save_inspection_record(
