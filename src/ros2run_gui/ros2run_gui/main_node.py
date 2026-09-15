@@ -142,6 +142,7 @@ class MainROSNode(Node):
             Bool, "/fire_detected", self.fire_detected_callback, 10
         )
         self._last_hazard_popup_wp = ""
+        self._hazard_dialog = None
         self.patrol_status_sub = self.create_subscription(
             PatrolStatus, "/patrol_status", self._patrol_status_callback, 10
         )
@@ -495,18 +496,18 @@ class MainROSNode(Node):
                 self.get_logger().warn(log_msg)
 
                 try:
-                    dialog = QMessageBox(self.ui)
-                    dialog.setIcon(QMessageBox.Warning)
-                    dialog.setWindowTitle("시설물 이상 감지 알림")
-                    dialog.setText(
+                    self._hazard_dialog = QMessageBox(self.ui)
+                    self._hazard_dialog.setIcon(QMessageBox.Warning)
+                    self._hazard_dialog.setWindowTitle("시설물 이상 감지 알림")
+                    self._hazard_dialog.setText(
                         f"경유점 [{wp_id}]에서 시설물 이상이 감지되었습니다."
                     )
-                    dialog.setInformativeText(
+                    self._hazard_dialog.setInformativeText(
                         "로봇은 현장 사진과 로그를 기록한 후 순찰을 계속 진행 중입니다.\n"
                         "필요시 원격 제어 모드로 전환하여 현장 상황을 확인하십시오."
                     )
-                    dialog.setStandardButtons(QMessageBox.Ok)
-                    dialog.show()
+                    self._hazard_dialog.setStandardButtons(QMessageBox.Ok)
+                    self._hazard_dialog.show()
                 except Exception as e:
                     self.get_logger().error(f"관리자 이상 알림 팝업 표시 실패: {e}")
 

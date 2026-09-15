@@ -733,12 +733,9 @@ class MissionManager(Node):
             return
 
         # ---------------------------------------------------------
-        # 4. Patrol 일시정지 (PatrolStatus.STATE_PAUSED == 3, EVENT_HAZARD_DETECTED == 5)
+        # 4. Patrol 일시정지 (PatrolStatus.STATE_PAUSED == 3)
         # ---------------------------------------------------------
-        if (
-            msg.state == PatrolStatus.STATE_PAUSED
-            or msg.event == PatrolStatus.EVENT_HAZARD_DETECTED
-        ):
+        if msg.state == PatrolStatus.STATE_PAUSED:
             if self.current_state != MissionState.PAUSED:
                 self.get_logger().warn(
                     f"⚠️ PatrolManager → PATROL PAUSED ({msg.detail_message})"
