@@ -245,6 +245,24 @@ waypoints:
     task_param: 8.0
     target_objects: ["trash_bin", "trash_bin"]
 
+  # 코드랩 입구 소화기 -> 내부 소화기 가는길 경유점
+  - name: Waypoint 3_11
+    x: -9.939
+    y: -1.318
+    yaw: -1.529
+
+  # 코드랩 소화기 -> 정수기 밑 휴지통 2개 가는길 경유점
+  - name: Waypoint 11_12
+    x: -4.802
+    y: -3.9
+    yaw: 1.127
+
+  # 휴지통 -> 강의실 가는길 코드랩 입구 가는 경유점
+  - name: Waypoint 12_3
+    x: -7.329
+    y: -1.584
+    yaw: 3.132
+
 trajectories:
   - name: "AllTask"
     waypoints: [
@@ -297,70 +315,6 @@ trajectories:
         "Home",
       ]
 
-  - name: "Corridor"
-    waypoints:
-      [
-        "Class 2",
-        "Class 3 (Front of door)",
-        "Corridor 1 (Left end)",
-        "Corridor 2",
-        "Corridor 3",
-        "Corridor 4",
-        "Corridor 5 (In front of lounge)",
-        "Corridor 6 (In front of freight elevator)",
-        "Corridor 7 (Right corridor end)",
-        "Corridor 8 (In front of platform)",
-        "Return 1 (Classroom entrance)",
-        "Return 2 (Classroom)",
-        "Return 3 (Classroom)",
-        "Home",
-      ]
-
-  - name: "Elevator"
-    waypoints:
-      [
-        "Class 2",
-        "Class 3 (Front of door)",
-        "Elevator 1 (Right close fit 1)",
-        "Elevator 2 (Right close fit 2)",
-        "Elevator 3 (Opposite side)",
-        "Elevator 4",
-        "Return 1 (Classroom entrance)",
-        "Return 2 (Classroom)",
-        "Return 3 (Classroom)",
-        "Home",
-      ]
-
-  - name: "Lounge"
-    waypoints:
-      [
-        "Class 2",
-        "Class 3 (Front of door)",
-        "Elevator 1 (Right close fit 1)",
-        "Lounge 1 (Lounge entrance)",
-        "Lounge 2",
-        "Lounge 3",
-        "Return 1 (Classroom entrance)",
-        "Return 2 (Classroom)",
-        "Return 3 (Classroom)",
-        "Home",
-      ]
-
-  - name: "Codelab"
-    waypoints:
-      [
-        "Class 2",
-        "Class 3 (Front of door)",
-        "Elevator 1 (Right close fit 1)",
-        "Codelab 1 (Entrance)",
-        "Codelab 2 (Information desk)",
-        "Codelab 3",
-        "Return 1 (Classroom entrance)",
-        "Return 2 (Classroom)",
-        "Return 3 (Classroom)",
-        "Home",
-      ]
-
   # 강의실 -> 코드랩 공간 -> 강의실
   - name: "TaskSection 1"
     waypoints: [
@@ -368,10 +322,11 @@ trajectories:
         "Inspection 1", # 강의실 소화기 정면
         "Inspection 2", # 강의실 좌측 복도 소화기 정면
         "Inspection 3", # 강의실 우측 코드랩 입구 소화기
+        "Waypoint 3_11",
         "Inspection 11", # 코드랩 소화기 인식 실패?
+        "Waypoint 11_12",
         "Inspection 12", # 휴지통 2개
         "Waypoint 10_11",
-        "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
       ]
@@ -383,7 +338,6 @@ trajectories:
         "Inspection 5", # 강의실 오른쪽 업체 복도 소화기 1
         "Inspection 6", # 강의실 오른쪽 업체 복도 소화기 2
         "Waypoint 10_11",
-        "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
       ]
@@ -397,7 +351,6 @@ trajectories:
         # "Inspection 9", # 창문... 인식이 안됨
         "Inspection 10", # 휴게실 입구 안쪽 소화기
         "Waypoint 10_11",
-        "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
       ]
