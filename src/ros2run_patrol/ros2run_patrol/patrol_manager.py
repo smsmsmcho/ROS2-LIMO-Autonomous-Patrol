@@ -16,6 +16,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
+from dl_ros2_msgs.msg import BoundingBoxes
 
 from ros2run_interfaces.msg import PatrolStatus, RobotStatus
 from ros2run_interfaces.srv import (
@@ -49,6 +50,10 @@ class PatrolManager(Node):
         self.create_subscription(
             RobotStatus, "/robot_status", self._robot_status_callback, 10
         )
+        self.lost_object_classes = {"bag", "wallet", "phone"}
+        self.detected_lost_object = ""
+
+        self.create_subscription(BoundingBoxes,"/yolo_bounding_boxes",self._on_yolo_bounding_boxes,10,)
         self.tts_pub = self.create_publisher(String, "/tts/text", 10)
 
         self.set_initial_pose_client = self.create_client(
@@ -142,6 +147,52 @@ class PatrolManager(Node):
             )
             self._set_state(PatrolState.MOVING)
             self._start_patrol_thread()
+
+
+    def _on_yolo_bounding_boxes(self, msg: BoundingBoxes):
+        """YOLO에서 분실물 감지 시 현재 순찰을 일시정지"""
+
+        # 이미 일시정지/중단 상태이면 반복 감지 무시
+        if self._stop_requested:
+            return
+
+        # 순찰 주행 중일 때만 분실물 감지
+        if self.state != PatrolState.MOVING:
+            return
+
+        for bbox in msg.bounding_boxes:
+            class_name = str(bbox.class_name).strip().lower()
+            probability = float(bbox.probability)
+
+            # 분실물 클래스가 아니면 무시
+            if class_name not in self.lost_object_classes:
+                continue
+
+            # confidence 0.5 미만은 무시
+            if probability < 0.5:
+                continue
+
+            self.get_logger().warn(
+                f"🔎 [LOST OBJECT] 분실물 감지: "
+                f"{class_name} ({probability:.2f})"
+            )
+
+            # 감지된 분실물 종류 저장
+            self.detected_lost_object = class_name
+
+            # 현재 순찰 중단
+            self._stop_requested = True
+
+            # 현재 Navigation 취소
+            self._cancel_current_navigation()
+
+            # 분실물 감지 전용 이벤트와 함께 PAUSED
+            self._set_state(
+                PatrolState.PAUSED,
+                event=PatrolEvent.LOST_OBJECT_DETECTED,
+            )
+
+            return
 
     # =============================================================
     # Service Handlers
