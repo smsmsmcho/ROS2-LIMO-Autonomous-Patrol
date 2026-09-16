@@ -265,18 +265,18 @@ waypoints:
 
   # 강의실 내부 열린 자물쇠 이미지 <- 시설물 이상
   - name: Inspection 13
-    x: 0.244
-    y: 10.151
-    yaw: -0.041
+    x: 0.335
+    y: 10.218
+    yaw: -0.064
     task_type: FACILITY_INSPECTION
     task_param: 8.0
     target_objects: ["locks"]
 
   # 강의실 내부 잠긴 자물쇠 이미지 <- 시설물 정상
   - name: Inspection 14
-    x: 0.048
-    y: 13.788
-    yaw: 1.504
+    x: 0.075
+    y: 13.879
+    yaw: 1.539
     task_type: FACILITY_INSPECTION
     task_param: 8.0
     target_objects: ["locks"]
@@ -338,7 +338,7 @@ trajectories:
   # 강의실 내부
   - name: "TaskSection 1"
     waypoints: [
-        "Inspection 1", # 강의실 입구쪽 소화기
+        # "Inspection 1", # 강의실 입구쪽 소화기
         "Inspection 13", # 열린 자물쇠 이미지
         "Inspection 14", # 잠긴 자물쇠 이미지
       ]
