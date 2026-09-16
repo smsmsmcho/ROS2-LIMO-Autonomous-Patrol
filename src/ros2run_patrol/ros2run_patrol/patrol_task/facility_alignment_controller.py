@@ -40,6 +40,23 @@ class FacilityAlignmentController:
         - 단일 객체 검출 시: 해당 객체의 중심 계산.
         - 최소 크기(가로/세로 20px) 이상인 유효 박스만 필터링.
         """
+        # 자물쇠 타깃 지정 시 2차 분류 상태(locks_OPEN, locks_CLOSED)도 함께 매칭
+        match_classes = set(target_classes)
+        if any(
+            c in ("locks", "lock", "자물쇠", "locks_closed", "locks_open")
+            for c in target_classes
+        ):
+            match_classes.update(
+                {
+                    "locks",
+                    "lock",
+                    "locks_OPEN",
+                    "locks_CLOSED",
+                    "locks_closed",
+                    "locks_open",
+                }
+            )
+
         valid_boxes = []
         for b in boxes:
             cls_name = getattr(b, "class_name", "").strip().replace(" ", "_")
@@ -52,7 +69,7 @@ class FacilityAlignmentController:
             # 원거리 극소 노이즈(가로/세로 20px 미만) 필터링
             if (
                 prob >= 0.5
-                and cls_name in target_classes
+                and cls_name in match_classes
                 and (xmax - xmin) >= 20
                 and (ymax - ymin) >= 20
             ):

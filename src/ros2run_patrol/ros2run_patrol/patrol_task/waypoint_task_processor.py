@@ -91,14 +91,24 @@ class WaypointTaskProcessor:
             f"경유지 '{wp_id}' 시설물 점검 시작 (관측 대기: {wait_sec:.1f}초, 대상: {target_objects})"
         )
 
-        # 1. 대상 객체 정규화 및 요구 수량 카운트 구성 (공백 '_' 치환 대응)
+        # 1. 대상 객체 정규화 및 요구 수량 카운트 구성 (자물쇠 별칭 및 공백 치환 대응)
+        LOCK_ALIASES = {
+            "locks",
+            "lock",
+            "자물쇠",
+            "locks_closed",
+            "locks_open",
+            "doorlock",
+            "padlock",
+        }
         norm_targets: list[str] = []
         if target_objects:
-            norm_targets = [
-                str(obj).strip().replace(" ", "_")
-                for obj in target_objects
-                if str(obj).strip()
-            ]
+            for obj in target_objects:
+                raw_t = str(obj).strip().replace(" ", "_")
+                if raw_t.lower() in LOCK_ALIASES:
+                    norm_targets.append("locks")
+                elif raw_t:
+                    norm_targets.append(raw_t)
 
         expected_counts: dict[str, int] = {}
         for target in norm_targets:
@@ -118,10 +128,16 @@ class WaypointTaskProcessor:
             and cmd_vel_publisher is not None
         ):
             target_classes = set(expected_counts.keys())
+            alignment_classes = set(target_classes)
+            if "locks" in target_classes:
+                alignment_classes.update(
+                    {"locks", "lock", "locks_OPEN", "locks_CLOSED"}
+                )
+
             self.alignment_controller.align_to_facility(
                 latest_boxes_supplier=latest_boxes_supplier,
                 cmd_vel_func=cmd_vel_publisher,
-                target_classes=target_classes,
+                target_classes=alignment_classes,
                 timeout_sec=12.5,
             )
 
@@ -135,6 +151,7 @@ class WaypointTaskProcessor:
             satisfied_counts: dict[str, int] = {k: 0 for k in expected_counts}
             max_detected_counts: dict[str, int] = {k: 0 for k in expected_counts}
             open_lock_count = 0
+            closed_lock_count = 0
 
             self._log(
                 f"[{wp_id}] 관측 샘플링 개시 ({observation_sec:.1f}초, 요구수량: {expected_counts})"
@@ -143,6 +160,8 @@ class WaypointTaskProcessor:
             for _ in range(total_samples):
                 boxes = latest_boxes_supplier() or []
                 sample_counts: dict[str, int] = {}
+                sample_open_locks = 0
+                sample_closed_locks = 0
 
                 for b in boxes:
                     cls_name = getattr(b, "class_name", "").strip().replace(" ", "_")
@@ -151,7 +170,20 @@ class WaypointTaskProcessor:
                     if prob >= 0.5:
                         sample_counts[cls_name] = sample_counts.get(cls_name, 0) + 1
                         if cls_name == "locks_OPEN":
-                            open_lock_count += 1
+                            sample_open_locks += 1
+                        elif cls_name == "locks_CLOSED":
+                            sample_closed_locks += 1
+                        elif cls_name in ("locks", "lock"):
+                            sample_counts["locks"] = sample_counts.get("locks", 0) + 1
+
+                if sample_open_locks > 0:
+                    open_lock_count += 1
+                if sample_closed_locks > 0:
+                    closed_lock_count += 1
+
+                # locks 클래스는 닫힘(잠김: locks_CLOSED) 상태 수량을 기준으로 정상 충족 집계
+                if "locks" in expected_counts:
+                    sample_counts["locks"] = sample_closed_locks
 
                 for target_cls, req_cnt in expected_counts.items():
                     cnt = sample_counts.get(target_cls, 0)
@@ -168,21 +200,32 @@ class WaypointTaskProcessor:
             for target_cls, req_cnt in expected_counts.items():
                 satisfied_cnt = satisfied_counts.get(target_cls, 0)
                 max_cnt = max_detected_counts.get(target_cls, 0)
-                if satisfied_cnt >= MIN_CONFIRM_COUNT:
-                    inspection_details.append(
-                        f"[{target_cls}] 정상 확인 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
-                    )
+                if target_cls == "locks":
+                    if satisfied_cnt >= MIN_CONFIRM_COUNT:
+                        inspection_details.append(
+                            f"[locks] 자물쇠 잠김 정상 확인 (locks_CLOSED, 요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
+                        )
+                    elif open_lock_count < MIN_CONFIRM_COUNT:
+                        is_facility_normal = False
+                        inspection_details.append(
+                            f"[locks] 자물쇠 미검출/수량부족 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
+                        )
                 else:
-                    is_facility_normal = False
-                    inspection_details.append(
-                        f"[{target_cls}] 미검출/수량부족 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
-                    )
+                    if satisfied_cnt >= MIN_CONFIRM_COUNT:
+                        inspection_details.append(
+                            f"[{target_cls}] 정상 확인 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
+                        )
+                    else:
+                        is_facility_normal = False
+                        inspection_details.append(
+                            f"[{target_cls}] 미검출/수량부족 (요구 {req_cnt}개, 최대 {max_cnt}개, 충족 {satisfied_cnt}/{total_samples}회)"
+                        )
 
             # 잠금장치 열림(locks_OPEN) 이상 감지 (2회 이상 확인 시)
             if open_lock_count >= MIN_CONFIRM_COUNT:
                 is_facility_normal = False
                 inspection_details.append(
-                    f"🚨 [경고] 잠금장치 열림(locks_OPEN) 감지됨 ({open_lock_count}회)"
+                    f"🚨 [경고] 자물쇠 열림(locks_OPEN) 감지됨 ({open_lock_count}/{total_samples}회)"
                 )
         else:
             # target_objects가 없거나 BoundingBoxes 공급자가 없는 경우 대기 시간 소요
