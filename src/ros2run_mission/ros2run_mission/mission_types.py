@@ -41,3 +41,4 @@ class MissionEvent(IntEnum):
     CANCELLED = 4          # MissionStatus.CANCELLED_EVENT
     PAUSED = 5             # MissionStatus.PAUSED_EVENT
     RESUMED = 6            # MissionStatus.RESUMED_EVENT
+    LOST_OBJECT_DETECTED = 7 # MissionStatus.LOST_OBJECT_DETECTED_EVENT

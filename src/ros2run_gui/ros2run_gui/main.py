@@ -53,6 +53,7 @@ class MainWindow(QMainWindow):
 
         self.setup_fire_dialog()
         self.setup_hazard_dialog()
+        self.setup_lost_object_dialog()
 
         # UI 생성 함수들 호출
         self.init_left_panel()
@@ -146,6 +147,101 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.btn_hazard_confirm)
 
         self.hazard_dialog.setLayout(layout)
+
+    def setup_lost_object_dialog(self):
+        """분실물 감지 경고 다이얼로그 UI 구성"""
+        self.lost_object_dialog = QDialog(self)
+        self.lost_object_dialog.setWindowFlags(
+            Qt.FramelessWindowHint | Qt.Dialog
+        )
+        self.lost_object_dialog.setModal(True)
+        self.lost_object_dialog.resize(500, 260)
+
+        self.lost_object_dialog.setStyleSheet("""
+            QDialog {
+                background-color: #f3f8ff;
+                border: 3px solid #1976D2;
+                border-radius: 12px;
+            }
+            QLabel#lost_object_title {
+                font-size: 23px;
+                font-weight: bold;
+                color: #1565C0;
+                margin-top: 10px;
+            }
+            QLabel#lost_object_info {
+                font-size: 18px;
+                color: #222222;
+                padding: 10px;
+            }
+            QPushButton {
+                background-color: #1976D2;
+                color: white;
+                font-size: 18px;
+                font-weight: bold;
+                padding: 14px;
+                border-radius: 8px;
+                border: none;
+            }
+            QPushButton:hover {
+                background-color: #1565C0;
+            }
+            QPushButton:pressed {
+                background-color: #0D47A1;
+            }
+        """)
+
+        layout = QVBoxLayout()
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(12)
+
+        self.lbl_lost_object_title = QLabel(
+            "🔎 분실물이 감지되었습니다"
+        )
+        self.lbl_lost_object_title.setObjectName("lost_object_title")
+        self.lbl_lost_object_title.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self.lbl_lost_object_title)
+
+        self.lbl_lost_object_info = QLabel(
+            "분실물 확인이 필요합니다."
+        )
+        self.lbl_lost_object_info.setObjectName("lost_object_info")
+        self.lbl_lost_object_info.setAlignment(Qt.AlignCenter)
+        self.lbl_lost_object_info.setWordWrap(True)
+        layout.addWidget(self.lbl_lost_object_info)
+
+        self.btn_lost_object_confirm = QPushButton(
+            "확인 완료 및 순찰 재개"
+        )
+        layout.addWidget(self.btn_lost_object_confirm)
+
+        self.lost_object_dialog.setLayout(layout)
+
+    def show_lost_object_dialog(self, object_name: str):
+        """분실물 감지 팝업 표시"""
+        self.lbl_lost_object_info.setText(
+            f"분실물 [{object_name}]이 감지되었습니다.\n\n"
+            "현장 확인 후 순찰을 재개할 수 있습니다."
+        )
+
+        geo = self.geometry()
+
+        x = geo.x() + (
+            geo.width() - self.lost_object_dialog.width()
+        ) // 2
+
+        y = geo.y() + (
+            geo.height() - self.lost_object_dialog.height()
+        ) // 2
+
+        self.lost_object_dialog.move(
+            max(0, x),
+            max(0, y)
+        )
+
+        self.lost_object_dialog.show()
+        self.lost_object_dialog.raise_()
+        self.lost_object_dialog.activateWindow()
 
     def show_hazard_dialog(self, wp_id: str):
         """시설물 이상 다이얼로그 표시 (우측 배치: 좌측 카메라 화면 가림 방지)"""
