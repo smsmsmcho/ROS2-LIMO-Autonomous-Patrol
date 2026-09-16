@@ -86,22 +86,34 @@ class YoloLockDetector:
         if self.lock_classifier is None or lock_crop.size == 0:
             return ("UNKNOWN", 0.0, 0.0, 0.0)
 
-        try:
-            import tensorflow as tf
+        # 최소 유효 크기 확인 (가로/세로 10픽셀 미만 노이즈 배제)
+        h, w = lock_crop.shape[:2]
+        if w < 10 or h < 10:
+            return ("UNKNOWN", 0.0, 0.0, 0.0)
 
+        try:
             # 1. 이미지 크기 변경 (224, 224)
-            lock_input = cv2.resize(lock_crop, (224, 224))
-            # 2. BGR -> RGB
+            lock_input = cv2.resize(
+                lock_crop, (224, 224), interpolation=cv2.INTER_LINEAR
+            )
+            # 2. OpenCV BGR -> RGB
             lock_input = cv2.cvtColor(lock_input, cv2.COLOR_BGR2RGB)
-            # 3. float32 변환
+            # 3. float32 변환 (0.0 ~ 255.0 스케일 유지)
+            # 모델 내부 그래프에 (x / 127.5) - 1.0 레이어가 내장되어 있으므로
+            # 외부 preprocess_input 중복 호출을 제거하여 이중 정규화를 방지합니다.
             lock_input = lock_input.astype(np.float32)
-            # 4. MobileNetV2 preprocessing ([-1, 1] 스케일링)
-            lock_input = tf.keras.applications.mobilenet_v2.preprocess_input(lock_input)
-            # 5. Batch dimension 추가
+            # 4. Batch dimension 추가: (1, 224, 224, 3)
             lock_input = np.expand_dims(lock_input, axis=0)
 
-            # 6. Keras inference
-            prediction = self.lock_classifier.predict(lock_input, verbose=0)[0][0]
+            # 5. Keras 추론 (training=False 명시하여 augmentation 비활성화 및 성능 최적화)
+            try:
+                pred_tensor = self.lock_classifier(lock_input, training=False)
+                prediction = float(pred_tensor.numpy()[0][0])
+            except Exception:
+                prediction = float(
+                    self.lock_classifier.predict(lock_input, verbose=0)[0][0]
+                )
+
             open_probability = float(prediction)
             closed_probability = float(1.0 - prediction)
 
@@ -164,14 +176,21 @@ class YoloLockDetector:
             resolved_class_name = raw_class_name
             display_label = f"{raw_class_name}:{conf:.2f}"
 
-            # 'locks' 클래스인 경우 Keras 2차 분류 수행
-            if raw_class_name == "locks" and self.lock_classifier is not None:
+            # 'locks' 또는 'lock' 클래스인 경우 Keras 2차 분류 수행
+            if (
+                raw_class_name.strip().lower() in ("locks", "lock")
+                and self.lock_classifier is not None
+            ):
                 lock_crop = image[y1:y2, x1:x2]
                 if lock_crop.size > 0 and x2 > x1 and y2 > y1:
                     lock_state, lock_prob, open_p, closed_p = self.classify_lock(
                         lock_crop
                     )
                     display_label = f"LOCK {lock_state} {lock_prob:.2f}"
+                    self._log(
+                        f"[Detector] LOCK detected | YOLO={conf:.2f} | "
+                        f"State={lock_state} | OPEN={open_p:.2f} | CLOSED={closed_p:.2f}"
+                    )
                     if refine_lock_class and lock_state in ("OPEN", "CLOSED"):
                         resolved_class_name = f"locks_{lock_state}"
 
