@@ -109,6 +109,9 @@ class PatrolManager(Node):
         self.get_logger().info(
             f"[PATROL_STATE] {previous_state.name} -> {new_state.name}"
         )
+        self.get_logger().warn(
+            f"[PATROL_EVENT] event={event} ({event.value})!!!!!!!!!!!!!!!!!!!!!!!!!"
+        )
         self._publish_status(event)
 
     def _robot_status_callback(self, msg: RobotStatus):

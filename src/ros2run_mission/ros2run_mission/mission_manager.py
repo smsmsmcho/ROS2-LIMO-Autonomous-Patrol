@@ -735,6 +735,25 @@ class MissionManager(Node):
         # ---------------------------------------------------------
         # 4. Patrol 일시정지 (PatrolStatus.STATE_PAUSED == 3, EVENT_HAZARD_DETECTED == 5)
         # ---------------------------------------------------------
+
+
+        if msg.event == PatrolStatus.EVENT_LOST_OBJECT_DETECTED:
+            self.get_logger().warn(
+                f"🔎 PatrolManager → LOST OBJECT DETECTED ({msg.detail_message})"
+            )
+
+            self.current_state = MissionState.PAUSED
+
+            self._publish_status(
+                event=MissionEvent.LOST_OBJECT_DETECTED,
+                detail_message=(
+                    msg.detail_message
+                    or "분실물이 감지되어 순찰이 일시정지되었습니다."
+                ),
+                patrol_msg=msg,
+            )
+            return
+
         if (
             msg.state == PatrolStatus.STATE_PAUSED
             or msg.event == PatrolStatus.EVENT_HAZARD_DETECTED

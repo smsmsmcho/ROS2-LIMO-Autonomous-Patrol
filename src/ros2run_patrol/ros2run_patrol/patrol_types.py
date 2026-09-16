@@ -35,7 +35,7 @@ class PatrolEvent(IntEnum):
     TASK_FAILED = 3  # 지점 태스크(사진 촬영 등) 수행 중 실패 발생
     PATROL_CANCELLED = 4  # 사용자 취소에 의해 순찰 중단됨
     HAZARD_DETECTED = 5  # 불꽃/위험 요인 감지로 인한 비상 안전 일시정지 (PAUSED 전이)
-
+    LOST_OBJECT_DETECTED = 7
 
 class WaypointTaskType(IntEnum):
     """

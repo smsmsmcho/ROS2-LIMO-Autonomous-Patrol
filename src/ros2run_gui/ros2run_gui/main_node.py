@@ -147,6 +147,9 @@ class MainROSNode(Node):
             PatrolStatus, "/patrol_status", self._patrol_status_callback, 10
         )
         self.ui.btn_clear_fire.clicked.connect(self.handle_fire_cleared)
+        self.ui.btn_lost_object_confirm.clicked.connect(
+        self.handle_lost_object_confirmed
+        )
 
         # TF 버퍼 및 리스너 (현재 위치 조회용)
         self.tf_buffer = Buffer()
@@ -267,6 +270,27 @@ class MainROSNode(Node):
                     f"[{msg.mission_type}] {msg.detail_message}"
                 )
                 self.last_mission_log = msg.detail_message
+
+        if msg.event == MissionStatus.LOST_OBJECT_DETECTED_EVENT:
+            detail = msg.detail_message or "분실물이 감지되었습니다."
+            self.logging_handler.append_log(
+                f"🔎 [분실물 감지]"
+            )
+            self.get_logger().warn(
+                f"🔎 [분실물 감지]"
+            )
+            object_name = "알 수 없는 분실물"
+
+            if "phone" in detail.lower():
+                object_name = "phone"
+            elif "wallet" in detail.lower():
+                object_name = "wallet"
+            elif "bag" in detail.lower():
+                object_name = "bag"
+
+            self.ui.show_lost_object_dialog(object_name)
+
+            return
 
         # MissionStatus.COMPLETED == 3
         if msg.state == 3:
@@ -670,6 +694,25 @@ class MainROSNode(Node):
         status_msg = Bool()
         status_msg.data = False
         self.fire_detected_pub.publish(status_msg)
+
+    def handle_lost_object_confirmed(self):
+        """분실물 확인 완료 후 순찰 재개"""
+        self.ui.lost_object_dialog.hide()
+
+        if not self.resume_mission_client.wait_for_service(timeout_sec=1.0):
+            self.logging_handler.append_log(
+                "[에러] 미션 재개 서비스를 찾을 수 없습니다! "
+                "(/gui/resume_mission)"
+            )
+            return
+
+        req = Trigger.Request()
+        future = self.resume_mission_client.call_async(req)
+        future.add_done_callback(self.resume_mission_callback)
+
+        self.logging_handler.append_log(
+            "[안내] 분실물 확인 완료. 로봇 순찰을 재개합니다."
+        )
 
     def fire_detected_callback(self, msg: Bool):
         if msg.data:
