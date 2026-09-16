@@ -108,7 +108,7 @@ planner_server:
     planner_plugins: ["GridBased"]
     GridBased:
       plugin: "nav2_navfn_planner/NavfnPlanner"
-      tolerance: 0.4    # 🎯 [수정됨] 0.1 -> 0.4: 길이 좁아보여도 경로 삭제(증발) 안 하고 유연하게 생성
+      tolerance: 0.4 # 🎯 [수정됨] 0.1 -> 0.4: 길이 좁아보여도 경로 삭제(증발) 안 하고 유연하게 생성
       use_astar: True
       allow_unknown: true
 
@@ -142,7 +142,7 @@ controller_server:
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
       debug_trajectory_details: True
-      min_vel_x: 0.0   # 🎯 [수정됨] 0.0 -> 0.0: 벽 앞에서 위기 시 뒤로 후진할 수 있도록 허용 (후진 기능 제거됨)
+      min_vel_x: 0.0 # 🎯 [수정됨] 0.0 -> 0.0: 벽 앞에서 위기 시 뒤로 후진할 수 있도록 허용
       min_vel_y: 0.0
       max_vel_x: 0.7 # 수정됨: 주행 범위가 늘어남에 따라 속도증가를 위해 0.6 -> 0.7 소폭 증가
       max_vel_y: 0.0
@@ -152,10 +152,10 @@ controller_server:
       min_speed_theta: 0.0
       acc_lim_x: 1.0 # 수정됨: 슬립 방지를 위해 대폭 하향 (2.5 -> 1.0)
       acc_lim_y: 0.0
-      acc_lim_theta: 1.0 # 수정됨: 슬립 방지를 위해 대폭 하향 (3.2 -> 1.0)
-      decel_lim_x: -1.0 # 수정됨: 급제동 방지 (-2.3 -> -1.0)
+      acc_lim_theta: 1.6 # 수정됨: 슬립 방지를 위해 대폭 하향 (3.2 -> 1.0)
+      decel_lim_x: -1.0 # 수정됨: 급제동 방지 (-2.3 -> -1.6)
       decel_lim_y: 0.0
-      decel_lim_theta: -1.0 # 수정됨: 급제동 방지 (-3.0 -> -1.0)
+      decel_lim_theta: -1.6 # 수정됨: 급제동 방지 (-3.0 -> -1.6)
       vx_samples: 6
       vy_samples: 0
       vtheta_samples: 20
@@ -177,7 +177,7 @@ controller_server:
           "PathDist",
           "GoalDist",
         ]
-      BaseObstacle.scale: 1.5   # 🎯 [수정됨] 0.02 -> 1.5: 경로 따르기보다 장애물 피하는 걸 우선시하여 충돌 방지
+      BaseObstacle.scale: 1.5 # 🎯 [수정됨] 0.02 -> 1.5: 경로 따르기보다 장애물 피하는 걸 우선시하여 충돌 방지
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -308,9 +308,9 @@ velocity_smoother:
     smoothing_frequency: 5.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.7, 0.0, 1.0] # 컨트롤러와 맞춤
+    max_velocity: [0.5, 0.0, 1.0] # 컨트롤러와 맞춤
     min_velocity: [0.0, 0.0, -1.0] # 컨트롤러와 맞춤
-    max_accel: [1.0, 0.0, 1.6] # 수정됨: 컨트롤러의 acc_lim 과 맞춤
+    max_accel: [0.35, 0.0, 1.6] # 수정됨: 컨트롤러의 acc_lim 과 맞춤
     max_decel: [-1.0, 0.0, -1.6] # 수정됨: 컨트롤러의 decel_lim 과 맞춤
     odom_topic: "odometry/filtered"
     odom_duration: 0.1

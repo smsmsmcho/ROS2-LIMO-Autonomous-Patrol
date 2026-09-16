@@ -378,16 +378,3 @@ trajectories:
         "Return 3 (Classroom)",
         "Home",
       ]
-
-  # 강의실 -> 엘레베이터 공간 -> 건너편 업체 복도 -> 휴게실 -> 강의실
-  - name: "TaskSection 5"
-    waypoints: [
-        "Class 3",
-        "Inspection 7", # 엘레베이터 건너편 업체 정문 옆 소화기 2개
-        "Inspection 8", # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
-        # "Inspection 9", # 창문... 인식이 안됨
-        "Inspection 10", # 휴게실 입구 안쪽 소화기
-        "Waypoint 10_11",
-        "Return 3 (Classroom)",
-        "Home",
-      ]
