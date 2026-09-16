@@ -3,26 +3,24 @@ patrol_manager.py
 ros2run_patrol - Patrol Manager Node
 ======================================================================
 - 순찰 시나리오(경유지 순서 제어, 상태 관리)를 전담 관리하는 상위 오케스트레이션 노드입니다.
-- Nav2 내비게이션 주행은 navigation_manager, 지점 태스크 수행은 patrol_task_node로 위임하여
-  완벽한 3계층 단일 책임 원칙(SRP)을 준수합니다.
+- Nav2 내비게이션 주행은 navigation_manager, 지점 태스크 수행은 patrol_task_node로 위임합니다.
 """
 
 import threading
 import time
-
-import numpy as np
-import cv2
-from sensor_msgs.msg import CompressedImage
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
+import cv2
+import numpy as np
 import rclpy
+from dl_ros2_msgs.msg import BoundingBoxes
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
-from dl_ros2_msgs.msg import BoundingBoxes
 
 from ros2run_interfaces.msg import PatrolStatus, RobotStatus
 from ros2run_interfaces.srv import (
@@ -32,9 +30,10 @@ from ros2run_interfaces.srv import (
     WaypointTask,
 )
 
+from .lost_object_filter import LostObjectFilter
 from .patrol_route import PatrolRoute
 from .patrol_types import PatrolEvent, PatrolState, Waypoint, WaypointTaskType
-
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 
 class PatrolManager(Node):
     """순찰 시나리오 오케스트레이션 전담 노드"""
@@ -56,24 +55,35 @@ class PatrolManager(Node):
         self.create_subscription(
             RobotStatus, "/robot_status", self._robot_status_callback, 10
         )
-        self.lost_object_classes = {"bag", "wallet", "phone"}
+        self.lost_object_filter = LostObjectFilter()
+        self.lost_object_classes = self.lost_object_filter.target_classes
         self.detected_lost_object = ""
 
-        self.lost_object_dir = (
-            Path.home() / "ros2run_main_project_02c" / "lost_object"
-        )
+        self.lost_object_dir = Path.home() / "ros2run_main_project_02" / "lost_object"
         self.lost_object_dir.mkdir(parents=True, exist_ok=True)
 
         self.latest_camera_frame = None
+
+        sensor_qos = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            durability=DurabilityPolicy.VOLATILE,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=1,
+        )
 
         self.create_subscription(
             CompressedImage,
             "/yolo_image/compressed",
             self._camera_image_callback,
-            10,
+            sensor_qos,
         )
 
-        self.create_subscription(BoundingBoxes,"/yolo_bounding_boxes",self._on_yolo_bounding_boxes,10,)
+        self.create_subscription(
+            BoundingBoxes,
+            "/yolo_bounding_boxes",
+            self._on_yolo_bounding_boxes,
+            10,
+        )
         self.tts_pub = self.create_publisher(String, "/tts/text", 10)
 
         self.set_initial_pose_client = self.create_client(
@@ -171,9 +181,8 @@ class PatrolManager(Node):
             self._set_state(PatrolState.MOVING)
             self._start_patrol_thread()
 
-
     def _on_yolo_bounding_boxes(self, msg: BoundingBoxes):
-        """YOLO에서 분실물 감지 시 현재 순찰을 일시정지"""
+        """YOLO에서 분실물 감지 시 필터링 검증 후 순찰 일시정지"""
 
         # 이미 일시정지/중단 상태이면 반복 감지 무시
         if self._stop_requested:
@@ -183,71 +192,62 @@ class PatrolManager(Node):
         if self.state != PatrolState.MOVING:
             return
 
-        for bbox in msg.bounding_boxes:
-            class_name = str(bbox.class_name).strip().lower()
-            probability = float(bbox.probability)
-
-            # 분실물 클래스가 아니면 무시
-            if class_name not in self.lost_object_classes:
-                continue
-
-            # confidence 0.5 미만은 무시
-            if probability < 0.5:
-                continue
-
-            self.get_logger().warn(
-                f"🔎 [LOST OBJECT] 분실물 감지: "
-                f"{class_name} ({probability:.2f})"
-            )
-
-            # 감지된 분실물 종류 저장
-            self.detected_lost_object = class_name
-
-            # 분실물 감지 순간의 카메라 프레임 저장
-            if self.latest_camera_frame is not None:
-                try:
-                    filename = (
-                        f"{class_name}_"
-                        f"{datetime.now():%Y%m%d_%H%M%S}.jpg"
-                    )
-
-                    filepath = self.lost_object_dir / filename
-
-                    if cv2.imwrite(
-                        str(filepath),
-                        self.latest_camera_frame,
-                    ):
-                        self.get_logger().info(
-                            f"📸 [LOST OBJECT] 사진 저장 완료: {filepath}"
-                        )
-                    else:
-                        self.get_logger().error(
-                            f"📸 [LOST OBJECT] 사진 저장 실패: {filepath}"
-                        )
-
-                except Exception as e:
-                    self.get_logger().error(
-                        f"📸 [LOST OBJECT] 사진 저장 중 오류: {e}"
-                    )
-            else:
-                self.get_logger().warn(
-                    "📸 [LOST OBJECT] 저장할 카메라 프레임이 없습니다."
-                )
-
-            # 현재 순찰 중단
-            self._stop_requested = True
-
-            # 현재 Navigation 취소
-            self._cancel_current_navigation()
-
-            # 분실물 감지 전용 이벤트와 함께 PAUSED
-            self._set_state(
-                PatrolState.PAUSED,
-                event=PatrolEvent.LOST_OBJECT_DETECTED,
-            )
-
+        img_height = (
+            self.latest_camera_frame.shape[0]
+            if self.latest_camera_frame is not None
+            else 480
+        )
+        detected = self.lost_object_filter.filter(
+            msg.bounding_boxes, image_height=img_height
+        )
+        if detected is None:
             return
 
+        class_name = detected.class_name
+        probability = detected.probability
+
+        self.get_logger().warn(
+            f"🔎 [LOST OBJECT] 분실물 감지 확정: {class_name} ({probability:.2f})"
+        )
+
+        # 감지된 분실물 종류 저장
+        self.detected_lost_object = class_name
+
+        # 분실물 감지 순간의 카메라 프레임 저장
+        if self.latest_camera_frame is not None:
+            try:
+                filename = f"{class_name}_{datetime.now():%Y%m%d_%H%M%S}.jpg"
+
+                filepath = self.lost_object_dir / filename
+
+                if cv2.imwrite(
+                    str(filepath),
+                    self.latest_camera_frame,
+                ):
+                    self.get_logger().info(
+                        f"📸 [LOST OBJECT] 사진 저장 완료: {filepath}"
+                    )
+                else:
+                    self.get_logger().error(
+                        f"📸 [LOST OBJECT] 사진 저장 실패: {filepath}"
+                    )
+
+            except Exception as e:
+                self.get_logger().error(f"📸 [LOST OBJECT] 사진 저장 중 오류: {e}")
+        else:
+            self.get_logger().warn("📸 [LOST OBJECT] 저장할 카메라 프레임이 없습니다.")
+
+        # 현재 순찰 중단
+        self._stop_requested = True
+
+        # 현재 Navigation 취소
+        self._cancel_current_navigation()
+
+        # 분실물 감지 전용 이벤트와 함께 PAUSED
+        self._set_state(
+            PatrolState.PAUSED,
+            event=PatrolEvent.LOST_OBJECT_DETECTED,
+        )
 
     def _camera_image_callback(self, msg: CompressedImage):
         try:
@@ -262,9 +262,7 @@ class PatrolManager(Node):
                 self.latest_camera_frame = frame
 
         except Exception as e:
-            self.get_logger().error(
-                f"카메라 이미지 변환 실패: {e}"
-            )
+            self.get_logger().error(f"카메라 이미지 변환 실패: {e}")
 
     # =============================================================
     # Service Handlers
@@ -289,6 +287,7 @@ class PatrolManager(Node):
             self.get_logger().error(response.message)
             return response
 
+        self.lost_object_filter.reset()
         self._set_state(PatrolState.MOVING)
         self._start_patrol_thread()
 
@@ -322,6 +321,7 @@ class PatrolManager(Node):
             response.message = f"재개 불가 상태: {self.state.name}"
             return response
 
+        self.lost_object_filter.reset()
         self._set_state(PatrolState.MOVING)
         self._start_patrol_thread()
 
@@ -343,6 +343,7 @@ class PatrolManager(Node):
         if self._patrol_thread is not None and self._patrol_thread.is_alive():
             self._patrol_thread.join(timeout=1.0)
         self.route.reset()
+        self.lost_object_filter.reset()
         self._set_state(PatrolState.IDLE, event=PatrolEvent.PATROL_CANCELLED)
         response.success = True
         response.message = "순찰이 취소되었으며 IDLE 상태로 초기화되었습니다."
@@ -357,6 +358,7 @@ class PatrolManager(Node):
             self._patrol_thread.join(timeout=1.0)
 
         self._stop_requested = False
+        self.lost_object_filter.reset()
         self._patrol_thread = threading.Thread(
             target=self._run_patrol_scenario, daemon=True
         )
