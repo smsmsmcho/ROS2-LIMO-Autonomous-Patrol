@@ -263,6 +263,24 @@ waypoints:
     y: -1.584
     yaw: 3.132
 
+  # 강의실 내부 열린 자물쇠 이미지 <- 시설물 이상
+  - name: Inspection 13
+    x: 0.244
+    y: 10.151
+    yaw: -0.041
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["locks"]
+
+  # 강의실 내부 잠긴 자물쇠 이미지 <- 시설물 정상
+  - name: Inspection 14
+    x: 0.048
+    y: 13.788
+    yaw: 1.504
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["locks"]
+
 trajectories:
   - name: "AllTask"
     waypoints: [
@@ -278,9 +296,11 @@ trajectories:
         # "Inspection 9", # 남자 화장실, 휴게실 방향 복도 창문... 인식이 안됨
         "Inspection 10",
         "Waypoint 10_11",
+        "Waypoint 3_11",
         "Inspection 11", # 코드랩 소화기 인식 실패?
+        "Waypoint 11_12",
         "Inspection 12", # 휴지통 2개
-        "Return 1 (Classroom entrance)",
+        "Waypoint 10_11",
         "Return 2 (Classroom)",
         "Return 3 (Classroom)",
         "Home",
@@ -315,16 +335,20 @@ trajectories:
         "Home",
       ]
 
-  # 강의실 -> 코드랩 공간 -> 강의실
+  # 강의실 내부
   - name: "TaskSection 1"
     waypoints: [
-        "Class 2",
-        "Inspection 1", # 강의실 소화기 정면
+        "Inspection 1", # 강의실 입구쪽 소화기
+        "Inspection 13", # 열린 자물쇠 이미지
+        "Inspection 14", # 잠긴 자물쇠 이미지
+      ]
+
+  # 강의실 복도 -> 코드랩 공간
+  - name: "TaskSection 2"
+    waypoints: [
         "Inspection 2", # 강의실 좌측 복도 소화기 정면
         "Inspection 3", # 강의실 우측 코드랩 입구 소화기
         "Waypoint 3_11",
-        "Inspection 11", # 코드랩 소화기 인식 실패?
-        "Waypoint 11_12",
         "Inspection 12", # 휴지통 2개
         "Waypoint 10_11",
         "Return 3 (Classroom)",
@@ -332,9 +356,9 @@ trajectories:
       ]
 
   # 강의실 -> 코드랩 옆에 업체 복도 -> 강의실
-  - name: "TaskSection 2"
+  - name: "TaskSection 3"
     waypoints: [
-        "Class 2",
+        "Class 3",
         "Inspection 5", # 강의실 오른쪽 업체 복도 소화기 1
         "Inspection 6", # 강의실 오른쪽 업체 복도 소화기 2
         "Waypoint 10_11",
@@ -343,9 +367,22 @@ trajectories:
       ]
 
   # 강의실 -> 엘레베이터 공간 -> 건너편 업체 복도 -> 휴게실 -> 강의실
-  - name: "TaskSection 3"
+  - name: "TaskSection 4"
     waypoints: [
-        "Class 2",
+        "Class 3",
+        "Inspection 7", # 엘레베이터 건너편 업체 정문 옆 소화기 2개
+        "Inspection 8", # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
+        # "Inspection 9", # 창문... 인식이 안됨
+        "Inspection 10", # 휴게실 입구 안쪽 소화기
+        "Waypoint 10_11",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
+  # 강의실 -> 엘레베이터 공간 -> 건너편 업체 복도 -> 휴게실 -> 강의실
+  - name: "TaskSection 5"
+    waypoints: [
+        "Class 3",
         "Inspection 7", # 엘레베이터 건너편 업체 정문 옆 소화기 2개
         "Inspection 8", # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
         # "Inspection 9", # 창문... 인식이 안됨
