@@ -56,6 +56,16 @@ class DebugViewDrawer:
 
         return annotated
 
+    @staticmethod
+    def get_text_color_for_bg(bg_color: tuple[int, int, int]) -> tuple[int, int, int]:
+        """
+        배경색 밝기(Luminance)에 따라 최적의 고대비 텍스트 색상(검정/흰색) 반환.
+        녹색, 노란색, 하늘색 등 밝은 배경에서는 검정색(0, 0, 0)을 사용하여 시인성을 극대화.
+        """
+        b, g, r = bg_color[:3]
+        luminance = 0.114 * b + 0.587 * g + 0.299 * r
+        return (0, 0, 0) if luminance > 130 else (255, 255, 255)
+
     def plot_one_box(
         self,
         box: tuple[int, int, int, int],
@@ -87,19 +97,42 @@ class DebugViewDrawer:
         if label:
             tf = max(tl - 1, 1)
             font_scale = tl / 3
-            t_size = cv2.getTextSize(label, 0, fontScale=font_scale, thickness=tf)[0]
-            c2_label = (c1[0] + t_size[0], c1[1] - t_size[1] - 3)
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            t_size = cv2.getTextSize(label, font, fontScale=font_scale, thickness=tf)[0]
+
+            pad_x = 3
+            pad_y = 3
+            outside = c1[1] - t_size[1] - (pad_y * 2) >= 0
+
+            # 상단 경계 밖으로 벗어나는 경우 박스 상단 안쪽에 배치
+            if outside:
+                label_top_left = (c1[0], c1[1] - t_size[1] - (pad_y * 2))
+                label_bottom_right = (c1[0] + t_size[0] + (pad_x * 2), c1[1])
+                text_pos = (c1[0] + pad_x, c1[1] - pad_y)
+            else:
+                label_top_left = (c1[0], c1[1])
+                label_bottom_right = (
+                    c1[0] + t_size[0] + (pad_x * 2),
+                    c1[1] + t_size[1] + (pad_y * 2),
+                )
+                text_pos = (c1[0] + pad_x, c1[1] + t_size[1] + pad_y)
 
             # 배경 사각형 채우기
-            cv2.rectangle(img, c1, c2_label, color, -1, cv2.LINE_AA)
+            cv2.rectangle(
+                img, label_top_left, label_bottom_right, color, -1, cv2.LINE_AA
+            )
+
+            # 배경색에 따른 고대비 글자색 선택 (녹색/노란색 배경 -> 검정 글자, 빨간색/파란색 배경 -> 흰색 글자)
+            text_color = self.get_text_color_for_bg(color)
+
             # 텍스트 쓰기
             cv2.putText(
                 img,
                 label,
-                (c1[0], c1[1] - 2),
-                0,
+                text_pos,
+                font,
                 font_scale,
-                [255, 255, 255],
+                text_color,
                 thickness=tf,
                 lineType=cv2.LINE_AA,
             )
