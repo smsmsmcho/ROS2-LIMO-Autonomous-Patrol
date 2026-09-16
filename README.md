@@ -115,20 +115,41 @@ local_costmap:
   - Behavior Server: `rotational_acc_lim: 1.0 rad/s²`, Velocity Smoother: `smoothing_frequency: 5.0 Hz`, `max_velocity: [0.7, 0.0, 1.0]`
 - **상태**: `develop` 브랜치에 정식 반영 완료 (`fdc1388`).
 
+### 5) 2026-09-16 Nav2 5차 튜닝 (벽면 인접 Waypoint 경로 유지 및 제어 파라미터 보정):
+
+- **글로벌 플래너 허용 오차 보정 (`GridBased`)**:
+  - `tolerance`: 0.1 m -> 0.4 m 상향 (벽면 및 시설물에 근접한 점검 경유점 생성 시 Costmap 충돌로 인한 경로 삭제 방지).
+- **DWB 로컬 플래너 파라미터 안정화 (`controller_server`)**:
+  - `max_vel_x`: 0.50 m/s (주행 안정성 확보를 위해 0.70에서 하향 조정)
+  - `acc_lim_theta`: 1.6 rad/s², `decel_lim_theta`: -1.6 rad/s²
+  - `BaseObstacle.scale`: 1.5 (기존 0.02에서 대폭 상향하여 장애물 회피 가중치 강화)
+- **복구 동작 및 속도 스무더 보정**:
+  - Behavior Server: `max_rotational_vel`: 0.40 rad/s (제자리 회전 복구 시 벽면 긁힘 방지), `rotational_acc_lim`: 1.6 rad/s²
+  - Velocity Smoother: `max_velocity: [0.5, 0.0, 1.0]`, `max_accel: [0.35, 0.0, 1.6]`, `max_decel: [-1.0, 0.0, -1.6]`
+- **상태**: `develop` 브랜치 반영 완료.
+
 ---
 
-## 13. Waypoint 38개 (기본 25개 + 점검용 12개 + 완충 1개)
+## 13. Waypoint 43개 (기본 25개 + 점검용 14개 + 완충 4개)
 
-- `src/ros2run_patrol/waypoints/ros_project_waypoints.yaml`에 기본 25개(`Class 1~3`, `Corridor 1~8`, `Elevator 1~4`, `Lounge 1~3`, `Codelab 1~3`, `Return 1~3`, `Home`)에 더해 시설물 점검용 12개(`Inspection 1~12`) 및 회전 완충용 1개(`Waypoint 10_11`)를 포함 총 38개 Waypoint 정의.
+- `src/ros2run_patrol/waypoints/ros_project_waypoints.yaml`에 총 43개 Waypoint 정의:
+  - **기본 순찰 25개**: `Class 1~3`, `Corridor 1~8`, `Elevator 1~4`, `Lounge 1~3`, `Codelab 1~3`, `Return 1~3`, `Home`
+  - **시설물 점검용 14개**: `Inspection 1~14` (특히 `Inspection 13`: 자물쇠 열림/이상, `Inspection 14`: 자물쇠 잠김/정상)
+  - **회전 완충용 4개**: `Waypoint 10_11`, `Waypoint 3_11`, `Waypoint 11_12`, `Waypoint 12_3` (협소 코너 통과 완충)
 - 수정된 지도에 맞추어 초기 포즈(`initial_pose`: x: -2.709, y: 10.789, yaw: -1.583) 및 각 구역별 정밀 좌표 연동.
 
 ---
 
-## 14. Trajectory 9개 (기본 순찰 5개 + 점검 작업 4개)
+## 14. Trajectory 6개 (전체 점검, 전체 순찰, 구역별 점검 4개)
 
-- **기본 순찰 궤적 5개**: `ALL` (전체 순찰), `Corridor` (기본 복도 순찰), `Elevator` (엘리베이터 구역), `Lounge` (휴게실 구역), `Codelab` (코드랩 구역).
-- **점검 작업 궤적 4개**: `AllTask` (전체 시설물 점검 순찰), `TaskSection 1` (강의실-코드랩 구역 점검), `TaskSection 2` (강의실 우측 복도 점검), `TaskSection 3` (엘리베이터 및 건너편 복도 점검).
-- 기본 순찰 경로 ID (`route_id`)는 `Corridor`를 기본으로 운용하며, 작업 유형에 따라 선택적 운용 지원.
+- 최신 `ros_project_waypoints.yaml` 기준 총 6개 궤적 운용:
+  - **`AllTask`**: 43개 전체 Waypoint 기반 전체 시설물 점검 및 순찰
+  - **`ALL`**: 기본 전체 순찰 궤적
+  - **`TaskSection 1`**: 강의실 구역 자물쇠 집중 점검
+  - **`TaskSection 2`**: 복도 -> 코드랩 구역 점검
+  - **`TaskSection 3`**: 코드랩 옆 복도 구역 점검
+  - **`TaskSection 4`**: 엘리베이터 -> 건너편 복도 -> 휴게실 구역 점검
+- 순찰 및 점검 목적에 따라 선택적 운용 지원.
 
 ---
 
@@ -142,6 +163,8 @@ local_costmap:
   - TensorFlow 이상 판단(시설물 점검) 모델용 자물쇠 Open/Close 및 창문 Open/Close 상태 데이터셋 수집 착수 (현재 Open 상태 데이터셋 수량 부족으로 집중 추가 확보 진행 중).
 - **2026-09-15 점검 타깃 최적화 업데이트**:
   - 실차 주행 환경에서 조도 및 거리 영향으로 현장 인식률이 불안정한 창문/자물쇠 대신, 고신뢰 인식이 검증된 소화기(`fire extinguisher`) 및 쓰레기통(`trash_bin`)을 경유점 주요 점검 타깃으로 집중 적용 완료.
+- **2026-09-16 자물쇠 2차 분류 모델 데이터셋 구축 및 검증**:
+  - 자물쇠 Open/Close 상태 판별 정확도 극복을 위해 Keras 2차 분류 모델(`lock_classifier_limo_3112.keras`) 전용 224x224 RGB 학습 데이터셋 구축 및 검증 완료.
 
 ---
 
@@ -157,13 +180,21 @@ local_costmap:
 - **2026-09-11 모델 버전 최적화 및 평가 결과**:
   - **상태이상 판단 모델 최적화**: 모델 버전 최적화 작업을 완료하여 런타임 호환성 충돌 오류 해결 완료 (조성민).
   - **현장 테스트 피드백**: 자물쇠 인식 및 상태 판단(Open/Close)이 정상 구동됨을 확인하였으나 현장 인식률이 아직 저조하여 추가 데이터 보강 및 모델 수정 작업 예정.
+- **2026-09-16 Keras 자물쇠 2차 분류 모델 도입 및 판정 검증**:
+  - **2단계 비전 파이프라인 완성**: YOLO로 `locks` 영역 1차 검출 -> 224x224 RGB 크롭 -> Keras 분류기(`lock_classifier_limo_3112.keras`)로 2차 추론하여 `locks_OPEN` / `locks_CLOSED` 최종 상태 확정.
+  - 8초 시설물 관측 시간 동안 Open/Closed 판정 누적 2회 이상 시 확정하는 로직을 통해 조도/거리 노이즈 극복 및 현장 판정 신뢰도 확보.
 
 ---
 
-## 17. ROS 2 YOLO 연동
+## 17. ROS 2 비전 및 분류 연동
 
 - **실시간 비전 스트림 연동**: 관제 GUI(`ros2run_gui`) 메인 노드의 카메라 토픽을 `/camera/color/image_raw/compressed`로 연동 최적화.
-- **TensorRT 변환 파이프라인 준비**: Jetson Orin Nano 환경에서 실시간 15 FPS 이상 유지를 위해 YOLO `best.pt` 가중치의 ONNX 변환 및 TensorRT 엔진 최적화 대기 중.
+- **Keras 2차 분류기 런타임 통합**: `detector.py`에 Keras 2차 분류 파이프라인을 내장하여 `locks` 바운딩 박스를 실시간 크롭 및 전처리(224x224, /255.0) 후 추론.
+- **분실물 오탐지 방지 필터링 (`LostObjectFilter`)**:
+  - 신뢰도 임계값: bag 0.6, wallet 0.8, phone 0.8.
+  - 상단 40% 제외 바닥 ROI 필터링 (`min_y_ratio: 0.4`), 최소 면적 900 px.
+  - 8프레임 이동창 중 2회 검출 시 확정 디바운스 적용.
+- **TensorRT 변환 파이프라인 준비**: Jetson Orin Nano 환경 최적화를 위한 ONNX 변환 및 TensorRT 엔진 대기 중.
 
 ---
 
@@ -187,6 +218,10 @@ local_costmap:
 - **주행 중 분실물 탐지 시 주행 정지 및 관제 GUI 팝업 확인/재개 연동 완료 (2026-09-15)**: `feature/csm/lost-item-detection` 브랜치에서 순찰 주행 중 YOLO 분실물 탐지 시 즉각 로봇을 일시 정지(`WAIT_ADMIN`)시키고, 관제 GUI 화면에 실시간 감지 스냅샷 팝업 다이얼로그를 표출한 후 관리자 확인 시 순찰 주행을 재개하는 기능 연동 완료.
 - **경유점 작업 프로세스 LIMO 맞춤형 수정 및 점검 타깃 최적화 진행 (2026-09-15)**: 현장 인식률이 확실한 소화기(`fire extinguisher`), 쓰레기통(`trash_bin`)을 경유점 작업 주 점검 타깃으로 집중 적용하고, 시설물 중앙 정렬 P제어기 스캔 범위를 좌우 45도로 확장(`7ec7475`) 및 지역별 세부 Trajectory(TaskSection 1~3, AllTask) 분할 적용.
 - **네트워크 회복 직후 경로 생성 실패 방지를 위한 CycloneDDS 설정 수정 및 실차 완주 검증 (2026-09-15)**: 임무 주행 중 네트워크 회복 직후 다음 경유지 경로를 생성하지 못해 주행 실패되는 이슈와 관련하여 LIMO CycloneDDS 설정을 수정하고, 엘리베이터 반대편 복도 코스 대상 3회 중 2회 완주를 확인.
+- **경유점 작업 프로세스 고도화 및 develop 머지 완료 (2026-09-16)**: `feature/changmin/improve-waypoint-task` 브랜치가 `develop`에 머지 완료. Keras 자물쇠 2차 분류 파이프라인 연동, 8초 관측 시간 중 Open/Close 누적 2회 이상 판정 로직, 비전 기반 중앙 정렬 P제어기 실차 검증 완료.
+- **분실물 감지 필터링 및 로컬 사진 저장 머지 완료 (2026-09-16)**: `feature/csm/lost-item-detection` 브랜치가 `develop`에 머지 완료. 바닥 ROI/면적/신뢰도/디바운스 필터링(`LostObjectFilter`) 및 분실물 확정 시 `lost_object/{class}_{timestamp}.jpg` 로컬 자동 저장, `/cancel_navigation` 제동, `PAUSED` 전이 및 `/mission_status`/`/patrol_status` 통지(`EVENT_LOST_OBJECT_DETECTED=7`), 관제 GUI `/resume_patrol` 연동 완료.
+- **관제 GUI 조종기 위치/사진 저장 기능 버튼 추가 완료 (2026-09-16)**: RC 수동 조종 모드 시 로봇 현재 위치와 카메라 사진을 원터치로 획득·저장하는 버튼 구현 완료.
+- **프로젝트 문서 및 발표 자료 완성 (2026-09-16)**: 기술 명세서(markdown) 검토 완료 및 발표 PPT 제작 완료 (박준영).
 
 ---
 
@@ -232,6 +267,10 @@ local_costmap:
 - 분실물 탐지 시 즉시 일시 정지 및 관제 GUI 확인 팝업 후 순찰 재개 실차 검증 완료 (2026-09-15).
 - 소형 LIMO 디스플레이 환경 맞춤 GUI 다이얼로그 최적화 및 카메라 스트리밍 여백 최소화 레이아웃 검증 완료 (2026-09-15).
 - CycloneDDS 설정 수정 후 엘리베이터 건너편 복도 주행 3회 중 2회 완주 확인 (2026-09-15).
+- 43개 Waypoint 및 6대 Trajectory 기반 시설물 점검 순찰 실차 주행 검증 완료 (2026-09-16).
+- YOLO 1차 검출 + Keras 2차 분류기(`lock_classifier_limo_3112.keras`) 기반 자물쇠(열림/잠김) 8초 관측 판정 시연 검증 완료 (2026-09-16).
+- 분실물 감지 필터링(ROI/면적/신뢰도/디바운스), 현장 스냅샷 로컬 자동 저장(`lost_object/`) 및 관제 GUI 확인 후 `/resume_patrol` 순찰 재개 실차 검증 완료 (2026-09-16).
+- 관제 GUI RC 수동 조종 모드 시 경유점 위치/사진 저장 기능 버튼 실차 검증 완료 (2026-09-16).
 
 ---
 
@@ -246,6 +285,10 @@ local_costmap:
 - **2026-09-11 맵/경유점 교체 및 주행/모델 통합 테스트 (T-001, T-007, T-008, T-009)**: 수정된 맵 및 25개 Waypoint/5개 Trajectory(route_id: Corridor) 데이터 전역 적용 완료. 주행 파라미터 수정 및 적용 후 Waypoint 주행 테스트 성공(T-001, T-007). 상태이상 판단 모델 버전 최적화로 충돌 오류 해결 및 자물쇠 인식/판단 검증 완료(인식률 저조 이슈 도출, T-009).
 - **2026-09-14 주행 파라미터(DWB) 적용 및 경유점 작업 실차 주행 시험 (T-001, T-007, T-008, T-010)**: DWB 로컬 플래너 적용 완료(`fdc1388`). 오늘 작업용 경유점 추가 후 Trajectory 구성하여 실차 4회 주행 테스트를 실시하였으나 급격한 회전 반경 형성 및 협소 구간 이슈로 전량 완주 실패. 실패 위치 버퍼 경유점 추가(`a182d4c`), 작업 대기시간 8초 조정, 비전 중앙 정렬 P제어기(`9782b61`) 및 분실물 탐지 시 주행 정지(`2dd111a`) 구현.
 - **2026-09-15 CycloneDDS 통신 보완 및 미션/비전 통합 기능 검증 (T-007, T-008, T-010, T-013)**: CycloneDDS 통신 회복 후 Nav2 경로 재계획 지연 설정 보완으로 엘리베이터 반대편 복도 3회 시도 중 2회 완주 확인(T-007, T-008). 분실물 탐지 즉시 정지 및 관제 GUI 팝업 확인/순찰 재개 연동 완료(T-010, T-013). 현장 인식률이 우수한 소화기·쓰레기통 중심의 경유점 점검 및 비전 중앙 정렬 P제어기 스캔 범위 확장 적용(T-010). LIMO 스크린 대응 이상 다이얼로그 및 카메라 여백 최소화 GUI 레이아웃 최적화 완료.
+- **2026-09-16 최종 통합 및 기능 검증 (T-007, T-008, T-009, T-010)**:
+  - **T-007, T-008**: 43개 Waypoint 및 6개 Trajectory 기반 Nav2 5차 튜닝(tolerance 0.4m, max_vel_x 0.5m/s, BaseObstacle 1.5) 주행 완료. 벽면 인접 Waypoint 경로 유지 확인.
+  - **T-009**: 자물쇠 2차 분류(Keras) 기반 8초 관측 판정 검증 완료. `Inspection 13`(열림/이상) 및 `Inspection 14`(잠김/정상) 상태 확정.
+  - **T-010**: 분실물 오탐지 방지 필터링(상단 40% 제외 바닥 ROI, 900 px, 8프레임 중 2회) 및 로컬 스냅샷 자동 저장(`lost_object/`), 관제 GUI 팝업 확인 후 `/resume_patrol` 재개 시연 완료.
 
 ---
 
@@ -271,6 +314,9 @@ local_costmap:
 18. **[Patrol/Nav2 - 작업용 경유점 추가 후 실차 주행 완주 실패 (09/14 추가)]**: 오늘 경유점 작업을 진행할 신규 좌표를 획득하여 Trajectory를 구성하고 경유점 작업을 수행하며 4회 주행 테스트를 실시하였으나, 급격한 선회 및 협소 구간에서의 제어 문제로 인해 전량 주행 완주에 실패함.
 19. **[Network/DDS - 임무 주행 중 네트워크 회복 직후 다음 경유지 경로 생성 실패 (09/15 추가)]**: 순찰 주행 중 Wi-Fi 음영지대를 통과하여 네트워크가 회복되는 시점에 Nav2가 다음 경유지 경로(Global Path)를 제때 생성하지 못해 주행이 실패하는 이슈 발생.
 20. **[Perception/Vision - 현장 객체인식률 편차에 따른 경유점 작업 불안정 (09/15 추가)]**: 실차 주행 환경에서 조도 및 거리 영향으로 창문 및 자물쇠의 현장 인식률이 불안정하여 경유점 점검 작업 수행 시 오류 및 지연이 발생하는 문제 확인.
+21. **[Nav2/Path - 벽면 인접 Waypoint 글로벌 경로 생성 실패 (09/16 추가)]**: `GridBased` 글로벌 플래너 tolerance가 0.1m로 좁아 벽면에 인접한 시설물 점검 Waypoint 접근 시 경로가 삭제되거나 생성이 실패하는 현상 발생.
+22. **[Vision - 자물쇠 개폐 단일 검출 모델의 현장 오인식 (09/16 추가)]**: 현장 조도 및 거리 차이로 인해 YOLO 단독 검출 시 자물쇠 Open/Close 상태 오인식이 지속 발생.
+23. **[Perception/Safety - 분실물 오탐지에 따른 잦은 주행 중단 (09/16 추가)]**: 순찰 주행 중 바닥이 아닌 벽면/원거리 노이즈나 일시적 오검출로 인해 불필요한 일시정지가 빈발하고 현장 증적 사진 보존이 요구됨.
 
 ---
 
@@ -303,6 +349,10 @@ local_costmap:
 25. **[경유점 점검 대상 최적화(소화기·쓰레기통 집중) 및 비전 정렬 스캔 범위 확장 (09/15 추가, 완료)]**: 현장 인식률이 확실한 소화기와 쓰레기통을 중심으로 경유점 점검 타깃을 집중 최적화하고, 비전 기반 시설물 중앙 정렬 P제어기의 좌우 스캔 범위를 확장(`7ec7475`)하여 작업 안정성 확보.
 26. **[분실물 탐지 즉시 정지 및 관제 GUI 팝업 확인/순찰 재개 연동 완성 (09/15 추가, 완료)]**: 순찰 주행 중 YOLO 분실물 탐지 시 즉각 속도 0 제동 및 `WAIT_ADMIN` 상태 전이 후, 관제 GUI 화면에 스냅샷 팝업을 표출하고 관리자 확인 시 주행을 재개하는 파이프라인 연동 완료.
 27. **[소형 LIMO 디스플레이 대응 GUI 다이얼로그 최적화 및 카메라 레이아웃 개선 (09/15 추가, 완료)]**: 800x480 해상도의 LIMO 온보드 스크린에서도 시설물 이상 다이얼로그가 잘 보이도록 크기와 폰트를 최적화(`26067c9`)하고, 카메라 스트리밍 위젯의 좌우 검은 여백을 최소화(`7c11d97`)하여 현장 시인성 개선 완료.
+28. **[Nav2 5차 파라미터 튜닝 및 경로 생성 안정화 (09/16 추가, 완료)]**: `planner_server.GridBased.tolerance`를 0.4m로 상향하여 경로 삭제를 방지하고, DWB `max_vel_x`를 0.50m/s로 안정화, `acc_lim_theta` 1.6 rad/s², `BaseObstacle.scale` 1.5, behavior server `max_rotational_vel` 0.40 rad/s를 적용하여 실차 회전 긁힘 방지 및 주행 안정성 확보 완료.
+29. **[Keras 2차 분류 모델 연동 및 8초 관측 판정 구현 (09/16 추가, 머지 완료)]**: YOLO로 자물쇠 바운딩 박스를 검출 후 224x224 RGB로 크롭하여 Keras 2차 분류 모델(`lock_classifier_limo_3112.keras`)로 Open/Close를 판정하는 2단계 파이프라인 구축. 8초 관측 시간 동안 Open/Closed $\ge 2$회 누적 판정 로직 적용 완료 (`feature/changmin/improve-waypoint-task` 머지 완료).
+30. **[분실물 다중 필터링 및 로컬 사진 자동 저장 연동 (09/16 추가, 머지 완료)]**: `LostObjectFilter`에 클래스별 신뢰도 임계치, 상단 40% 제외 바닥 ROI(`min_y_ratio: 0.4`), 최소 면적(900 px), 8프레임 중 2회 확정 로직을 도입하여 오탐지를 원천 차단하고, 확정 시 `lost_object/{class}_{timestamp}.jpg`로 자동 저장 및 GUI `/resume_patrol` 연동 완료 (`feature/csm/lost-item-detection` 머지 완료).
+31. **[관제 GUI 조종기 위치 및 사진 저장 기능 버튼 추가 (09/16 추가, 완료)]**: 관제 GUI RC 수동 조종 모드 시 로봇의 현재 위치 좌표 및 카메라 사진을 즉시 획득·저장할 수 있는 편의 버튼 구현 완료.
 
 ---
 
@@ -310,4 +360,4 @@ local_costmap:
 
 - 복도 환경 전용 AMCL 센서 모델 파라미터 튜닝 및 특징점 보강.
 - 비전-미션 파이프라인의 엔드투엔드(End-to-End) 연동 시험 및 TensorRT 최적화 가속.
-- 다중 궤적(9 Trajectory: ALL, Corridor, Elevator, Lounge, Codelab, AllTask, TaskSection 1~3) 자동 순환 및 배터리 저하 시 실시간 도킹 시퀀스 완성.
+- 6개 Trajectory(`AllTask`, `ALL`, `TaskSection 1~4`) 기반 시연 및 최종 기술 명세서/발표 자료 기반 프로젝트 완료 보고.
