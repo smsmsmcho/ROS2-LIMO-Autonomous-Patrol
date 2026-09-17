@@ -26,13 +26,13 @@ class LostObjectFilterConfig:
     min_confidences: dict[str, float] = field(
         default_factory=lambda: {
             "bag": 0.6,
-            "wallet": 0.8,
-            "phone": 0.8,
+            "wallet": 0.7,
+            "phone": 0.7,
         }
     )
-    min_y_ratio: float = 0.4  # 화면 상단 40% 배제 (바닥 영역 한정)
+    min_y_ratio: float = 0.20  # 화면 상단 20% 배제 (천장/벽 상단 노이즈 차단)
     min_area: int = 900  # 최소 면적 (30x30 픽셀 이상)
-    window_size: int = 8  # 슬라이딩 윈도우 크기 (프레임 단위)
+    window_size: int = 10  # 슬라이딩 윈도우 크기 (프레임 단위)
     hit_threshold: int = 2  # 윈도우 내 최소 검출 횟수
 
 
@@ -71,8 +71,8 @@ class LostObjectFilter:
             if probability < self.config.min_confidences[class_name]:
                 continue
 
-            # 2. 바닥 위치(ROI) 검증 (ymin 기준)
-            if bbox.ymin < min_y_pixel:
+            # 2. 바닥 위치(ROI) 검증 (박스 하단 ymax 기준: 공중/천장 노이즈 배제)
+            if bbox.ymax < min_y_pixel:
                 continue
 
             # 3. 최소 면적 검증
