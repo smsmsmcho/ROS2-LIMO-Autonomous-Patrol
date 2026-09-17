@@ -177,7 +177,7 @@ controller_server:
           "PathDist",
           "GoalDist",
         ]
-      BaseObstacle.scale: 1.5 # 🎯 [수정됨] 0.02 -> 1.5: 경로 따르기보다 장애물 피하는 걸 우선시하여 충돌 방지
+      BaseObstacle.scale: 0.5 #장애물과 거리두는 수치
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -310,7 +310,7 @@ velocity_smoother:
     feedback: "OPEN_LOOP"
     max_velocity: [0.5, 0.0, 1.0] # 컨트롤러와 맞춤
     min_velocity: [0.0, 0.0, -1.0] # 컨트롤러와 맞춤
-    max_accel: [0.35, 0.0, 1.6] # 수정됨: 컨트롤러의 acc_lim 과 맞춤
+    max_accel: [0.05, 0.0, 1.6] # 수정됨: 컨트롤러의 acc_lim 과 맞춤 (가속도를 줄이기 위해 첫번째 값 1.0 > 0.05)
     max_decel: [-1.0, 0.0, -1.6] # 수정됨: 컨트롤러의 decel_lim 과 맞춤
     odom_topic: "odometry/filtered"
     odom_duration: 0.1
