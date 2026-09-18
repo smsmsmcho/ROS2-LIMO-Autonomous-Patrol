@@ -1,0 +1,17 @@
+path: C:\Users\Codelab\Desktop\DataSet\limo_dataset
+
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 8
+
+names:
+  0: phone
+  1: wallet
+  2: umbrella
+  3: bag
+  4: fire_extinguisher
+  5: trash_bin
+  6: window
+  7: locks
