@@ -1,0 +1,20 @@
+# --- Request ---
+# 경유지 ID (예: "wp3", "fire_zone_1")
+string waypoint_id
+
+# 태스크 유형
+uint8 task_type
+uint8 TASK_TYPE_NONE = 0
+uint8 TASK_TYPE_FACILITY_INSPECTION = 1
+
+# 경유점에서 인식 객체 목록
+string[] target_objects
+
+# 대기 시간 지정 (초 단위)
+float32 wait_duration
+---
+# --- Response ---
+# 테스크 성공 여부
+bool success
+# 결과 설명 메시지
+string message

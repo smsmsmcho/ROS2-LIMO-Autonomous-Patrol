@@ -1,0 +1,380 @@
+frame_id: map
+initial_pose:
+  x: -2.709
+  y: 10.789
+  yaw: -1.583
+
+waypoints:
+  - name: "Class 1"
+    x: -2.618
+    y: 10.959
+    yaw: -1.537
+
+  - name: "Class 2"
+    x: -2.412
+    y: 8.124
+    yaw: -1.553
+
+  - name: "Class 3 (Front of door)"
+    x: -2.451
+    y: 4.878
+    yaw: -1.530
+
+  - name: "Corridor 1 (Left end)"
+    x: -0.043
+    y: 3.385
+    yaw: -1.558
+
+  - name: "Corridor 2"
+    x: 6.571
+    y: 0.929
+    yaw: 0.016
+
+  - name: "Corridor 3"
+    x: 12.313
+    y: 1.150
+    yaw: 0.041
+
+  - name: "Corridor 4"
+    x: 0.223
+    y: 0.953
+    yaw: -3.079
+
+  - name: "Corridor 5 (In front of lounge)"
+    x: -18.444
+    y: 0.373
+    yaw: -3.112
+
+  - name: "Corridor 6 (In front of freight elevator)"
+    x: -46.993
+    y: -0.220
+    yaw: 3.127
+
+  - name: "Corridor 7 (Right corridor end)"
+    x: -60.726
+    y: -0.014
+    yaw: -3.140
+
+  - name: "Corridor 8 (In front of platform)"
+    x: -33.030
+    y: 0.177
+    yaw: -1.551
+
+  - name: "Elevator 1 (Right close fit 1)"
+    x: -34.133
+    y: -3.250
+    yaw: -1.536
+
+  - name: "Elevator 2 (Right close fit 2)"
+    x: -34.372
+    y: -6.861
+    yaw: -1.557
+
+  - name: "Elevator 3 (Opposite side)"
+    x: -32.910
+    y: -9.247
+    yaw: 1.547
+
+  - name: "Elevator 4"
+    x: -30.606
+    y: 0.104
+    yaw: 0.029
+
+  - name: "Lounge 1 (Lounge entrance)"
+    x: -18.497
+    y: 0.444
+    yaw: -1.572
+
+  - name: "Lounge 2"
+    x: -18.322
+    y: -8.231
+    yaw: -3.128
+
+  - name: "Lounge 3"
+    x: -18.493
+    y: -2.351
+    yaw: -3.134
+
+  - name: "Codelab 1 (Entrance)"
+    x: -9.878
+    y: 0.602
+    yaw: -1.539
+
+  - name: "Codelab 2 (Information desk)"
+    x: -9.024
+    y: -4.899
+    yaw: 1.566
+
+  - name: "Codelab 3"
+    x: -7.018
+    y: -1.803
+    yaw: 0.019
+
+  - name: "Return 1 (Classroom entrance)"
+    x: -4.364
+    y: -3.283
+    yaw: 1.544
+
+  - name: "Return 2 (Classroom)"
+    x: -10.000
+    y: -1.317
+    yaw: 1.544
+
+  - name: "Return 3 (Classroom)"
+    x: 0.059
+    y: 1.301
+    yaw: 1.564
+
+  - name: "Home"
+    x: -2.333
+    y: 3.895
+    yaw: 1.577
+
+  # 경유점 작업용
+  # 강의실 소화기
+  - name: Inspection 1
+    x: -0.553
+    y: 3.072
+    yaw: -1.611
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 좌측 복도 소화기
+  - name: Inspection 2
+    x: 8.112
+    y: 0.991
+    yaw: 1.592
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 코드랩 입구 소화기
+  - name: Inspection 3
+    x: -11.81
+    y: 0.77
+    yaw: 1.557
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 휴게실 복도 소화기
+  - name: Inspection 4
+    x: -20.922
+    y: 0.157
+    yaw: -1.542
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 강의실 오른쪽 업체 복도 소화기 1
+  - name: Inspection 5
+    x: -37.41
+    y: -0.208
+    yaw: -1.635
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 강의실 오른쪽 업체 복도 소화기 2
+  - name: Inspection 6
+    x: -44.546
+    y: 0.054
+    yaw: 1.488
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 엘레베이터 건너편 업체 정문 옆 소화기 2개
+  - name: Inspection 7
+    x: -37.739
+    y: -10.672
+    yaw: -1.568
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher", "fire extinguisher"]
+
+  # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
+  - name: Inspection 8
+    x: -20.495
+    y: -10.672
+    yaw: -1.632
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 남자 화장실, 휴게실 방향 복도 창문
+  - name: Inspection 9
+    x: -16.012
+    y: -10.764
+    yaw: 0.022
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["window", "window"]
+
+  # 휴게실 내부 소화기
+  - name: Inspection 10
+    x: -19.214
+    y: -1.909
+    yaw: 1.896
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # Inspection 9 에서 체크하고 주행 실패가 발생해서 중간 경유점 추가
+  - name: Waypoint 10_11
+    x: -13.235
+    y: 0.570
+    yaw: -0.026
+
+  # 코드랩 내부 소화기
+  - name: Inspection 11
+    x: -6.976
+    y: -6.123
+    yaw: -1.605
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["fire extinguisher"]
+
+  # 코드랩 내부 정수기 아래 휴지통 2개
+  - name: Inspection 12
+    x: -2.699
+    y: -1.024
+    yaw: -1.695
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["trash_bin", "trash_bin"]
+
+  # 코드랩 입구 소화기 -> 내부 소화기 가는길 경유점
+  - name: Waypoint 3_11
+    x: -9.939
+    y: -1.318
+    yaw: -1.529
+
+  # 코드랩 소화기 -> 정수기 밑 휴지통 2개 가는길 경유점
+  - name: Waypoint 11_12
+    x: -4.802
+    y: -3.9
+    yaw: 1.127
+
+  # 휴지통 -> 강의실 가는길 코드랩 입구 가는 경유점
+  - name: Waypoint 12_3
+    x: -7.329
+    y: -1.584
+    yaw: 3.132
+
+  # 강의실 내부 열린 자물쇠 이미지 <- 시설물 이상
+  - name: Inspection 13
+    x: 0.335
+    y: 10.218
+    yaw: -0.064
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["locks"]
+
+  # 강의실 내부 잠긴 자물쇠 이미지 <- 시설물 정상
+  - name: Inspection 14
+    x: 0.075
+    y: 13.879
+    yaw: 1.539
+    task_type: FACILITY_INSPECTION
+    task_param: 8.0
+    target_objects: ["locks"]
+
+trajectories:
+  - name: "AllTask"
+    waypoints: [
+        "Class 2",
+        "Inspection 1",
+        "Inspection 2",
+        "Inspection 3",
+        "Inspection 4",
+        "Inspection 5",
+        "Inspection 6",
+        "Inspection 7",
+        "Inspection 8",
+        # "Inspection 9", # 남자 화장실, 휴게실 방향 복도 창문... 인식이 안됨
+        "Inspection 10",
+        "Waypoint 10_11",
+        "Waypoint 3_11",
+        "Inspection 11", # 코드랩 소화기 인식 실패?
+        "Waypoint 11_12",
+        "Inspection 12", # 휴지통 2개
+        "Waypoint 10_11",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
+  - name: "ALL"
+    waypoints:
+      [
+        "Class 2",
+        "Class 3 (Front of door)",
+        "Corridor 1 (Left end)",
+        "Corridor 2",
+        "Corridor 3",
+        "Corridor 4",
+        "Corridor 5 (In front of lounge)",
+        "Corridor 6 (In front of freight elevator)",
+        "Corridor 7 (Right corridor end)",
+        "Corridor 8 (In front of platform)",
+        "Elevator 1 (Right close fit 1)",
+        "Elevator 2 (Right close fit 2)",
+        "Elevator 3 (Opposite side)",
+        "Elevator 4",
+        "Lounge 1 (Lounge entrance)",
+        "Lounge 2",
+        "Lounge 3",
+        "Codelab 1 (Entrance)",
+        "Codelab 2 (Information desk)",
+        "Codelab 3",
+        "Return 1 (Classroom entrance)",
+        "Return 2 (Classroom)",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
+  # 강의실 내부
+  - name: "TaskSection 1"
+    waypoints: [
+        # "Inspection 1", # 강의실 입구쪽 소화기
+        "Inspection 13", # 열린 자물쇠 이미지
+        "Inspection 14", # 잠긴 자물쇠 이미지
+      ]
+
+  # 강의실 복도 -> 코드랩 공간
+  - name: "TaskSection 2"
+    waypoints: [
+        "Inspection 2", # 강의실 좌측 복도 소화기 정면
+        "Inspection 3", # 강의실 우측 코드랩 입구 소화기
+        "Waypoint 3_11",
+        "Inspection 12", # 휴지통 2개
+        "Waypoint 10_11",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
+  # 강의실 -> 코드랩 옆에 업체 복도 -> 강의실
+  - name: "TaskSection 3"
+    waypoints: [
+        "Class 3",
+        "Inspection 5", # 강의실 오른쪽 업체 복도 소화기 1
+        "Inspection 6", # 강의실 오른쪽 업체 복도 소화기 2
+        "Waypoint 10_11",
+        "Return 3 (Classroom)",
+        "Home",
+      ]
+
+  # 강의실 -> 엘레베이터 공간 -> 건너편 업체 복도 -> 휴게실 -> 강의실
+  - name: "TaskSection 4"
+    waypoints: [
+        "Class 3",
+        "Inspection 7", # 엘레베이터 건너편 업체 정문 옆 소화기 2개
+        "Inspection 8", # 엘레베이터 건너편 업체 휴게실쪽 복도 소화기
+        # "Inspection 9", # 창문... 인식이 안됨
+        "Inspection 10", # 휴게실 입구 안쪽 소화기
+        "Waypoint 10_11",
+        "Return 3 (Classroom)",
+        "Home",
+      ]

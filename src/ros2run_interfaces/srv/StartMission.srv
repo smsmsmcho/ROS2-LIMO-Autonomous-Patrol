@@ -1,0 +1,9 @@
+# PATROL
+# DOCKING
+# RETURN_START
+
+string mission_type
+string route_id
+---
+bool success
+string message

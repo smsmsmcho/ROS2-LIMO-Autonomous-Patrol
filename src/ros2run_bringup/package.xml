@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ros2run_bringup</name>
+  <version>0.0.0</version>
+  <description>System bringup package for ros2run project</description>
+  <maintainer email="changminc@gmail.com">changmin</maintainer>
+  <license>TODO: License declaration</license>
+
+  <depend>rclpy</depend>
+  <depend>ros2run_interfaces</depend>
+  <depend>ros2run_state_manager</depend>
+  <depend>ros2run_navigation</depend>
+  <depend>ros2run_patrol</depend>
+  <depend>ros2run_perception</depend>
+  <depend>ros2run_safety</depend>
+
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
